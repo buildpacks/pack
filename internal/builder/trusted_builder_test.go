@@ -106,7 +106,6 @@ func trustedBuilder(t *testing.T, when spec.G, it spec.S) {
 				h.AssertFalse(t, isTrusted)
 			}
 		})
-
 		it("trust image without tag", func() {
 			cfg := config.Config{
 				TrustedBuilders: []config.TrustedBuilder{
