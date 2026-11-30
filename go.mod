@@ -8,7 +8,7 @@ require (
 	github.com/buildpacks/imgutil v0.0.0-20261114233731-3665d0bdb3f4
 	github.com/buildpacks/lifecycle v0.21.29
 	github.com/containerd/errdefs v1.0.0
-	github.com/docker/cli v29.10.0+incompatible
+	github.com/docker/cli v29.10.1+incompatible
 	github.com/dustin/go-humanize v1.1.0
 	github.com/gdamore/tcell/v2 v2.13.10
 	github.com/go-git/go-git/v5 v5.19.3
