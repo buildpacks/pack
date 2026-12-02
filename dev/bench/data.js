@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1795792432929,
+  "lastUpdate": 1796215787566,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -15796,6 +15796,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 195561528475,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "bustamantejj@gmail.com",
+            "name": "Juan Bustamante",
+            "username": "jjbustamante"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "6f2204367f1b1443a3640fb1639f8a99b9970eb8",
+          "message": "Skip the triage label for dependabot by actor (#2767)\n\ndependabot applies the labels from dependabot.yml just after opening a\npull request rather than in the call that opens it: on #2750 the pull\nrequest was created at 22:13:12Z and `dependencies` landed at 22:13:13Z.\n\nThe label check in the script is therefore a race that the job only wins\nbecause a runner takes longer than a second to start, so a slow label\ncall would drop a dependency bump into the triage queue. Skipping the\nactor makes that deterministic. The label check stays as a second net\nfor anything else that arrives pre-categorised.\n\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\nCo-authored-by: Claude Opus 5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-02T12:45:46Z",
+          "tree_id": "6809335dcf526ffa238d7ddf532a30df29d80389",
+          "url": "https://github.com/buildpacks/pack/commit/6f2204367f1b1443a3640fb1639f8a99b9970eb8"
+        },
+        "date": 1796215786245,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 197992725227,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
