@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796215787566,
+  "lastUpdate": 1796216919001,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -15826,6 +15826,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 197992725227,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "fa5b7bd1bfa65e712a49718a962c69eadfc0a343",
+          "message": "build(deps): bump github.com/docker/cli (#2769)\n\nBumps the go-dependencies group with 1 update: [github.com/docker/cli](https://github.com/docker/cli).\n\n\nUpdates `github.com/docker/cli` from 29.10.0+incompatible to 29.10.1+incompatible\n- [Commits](https://github.com/docker/cli/compare/v29.10.0...v29.10.1)\n\n---\nupdated-dependencies:\n- dependency-name: github.com/docker/cli\n  dependency-version: 29.10.1+incompatible\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: go-dependencies\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-02T13:03:32Z",
+          "tree_id": "d787643046d3006fec7175d0760229053b992018",
+          "url": "https://github.com/buildpacks/pack/commit/fa5b7bd1bfa65e712a49718a962c69eadfc0a343"
+        },
+        "date": 1796216917480,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 215497600528,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
