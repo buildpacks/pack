@@ -2,6 +2,7 @@ package archive_test
 
 import (
 	"archive/tar"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
@@ -338,6 +339,55 @@ func testArchive(t *testing.T, when spec.G, it spec.S) {
 				if runtime.GOOS != "windows" {
 					verify.NextSymLink("/nested/dir/dir-in-archive/sub-dir/link-file", "../some-file.txt")
 				}
+			})
+
+			it("returns an error when the source dir does not exist", func() {
+				tw := tar.NewWriter(io.Discard)
+				defer tw.Close()
+
+				err := archive.WriteDirToTar(tw, filepath.Join(tmpDir, "missing-dir"), "/nested/dir/dir-in-archive", 1234, 2345, 0777, true, false, func(path string) bool {
+					return true
+				})
+				h.AssertError(t, err, "missing-dir")
+			})
+
+			when("a directory cannot be read", func() {
+				var lockedDir string
+
+				it.Before(func() {
+					h.SkipIf(t, runtime.GOOS == "windows", "Skipping on windows")
+					h.SkipIf(t, os.Getuid() == 0, "Skipping as root")
+
+					src = filepath.Join(tmpDir, "unreadable-src")
+					lockedDir = filepath.Join(src, "locked-dir")
+					h.AssertNil(t, os.MkdirAll(lockedDir, 0777))
+					h.AssertNil(t, os.WriteFile(filepath.Join(lockedDir, "some-file.txt"), []byte("some-content"), 0644))
+					h.AssertNil(t, os.Chmod(lockedDir, 0000))
+				})
+
+				it.After(func() {
+					h.AssertNil(t, os.Chmod(lockedDir, 0777))
+				})
+
+				it("returns an error when the directory is included", func() {
+					tw := tar.NewWriter(io.Discard)
+					defer tw.Close()
+
+					err := archive.WriteDirToTar(tw, src, "/nested/dir/dir-in-archive", 1234, 2345, 0777, true, false, func(path string) bool {
+						return true
+					})
+					h.AssertError(t, err, "permission denied")
+				})
+
+				it("skips the directory when it is excluded", func() {
+					tw := tar.NewWriter(io.Discard)
+					defer tw.Close()
+
+					err := archive.WriteDirToTar(tw, src, "/nested/dir/dir-in-archive", 1234, 2345, 0777, true, false, func(path string) bool {
+						return !strings.Contains(path, "locked-dir")
+					})
+					h.AssertNil(t, err)
+				})
 			})
 		})
 
