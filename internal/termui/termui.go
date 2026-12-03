@@ -32,6 +32,7 @@ type app interface {
 type buildr interface {
 	BaseImageName() string
 	Buildpacks() []dist.ModuleInfo
+	Extensions() []dist.ModuleInfo
 	LifecycleDescriptor() builder.LifecycleDescriptor
 	Stack() builder.StackMetadata
 }
@@ -47,29 +48,28 @@ type Termui struct {
 	bldr        buildr
 	currentPage page
 
-	appName       string
-	runImageName  string
-	exitCode      int64
-	textChan      chan string
-	buildpackChan chan dist.ModuleInfo
-	nodes         map[string]*tview.TreeNode
+	appName      string
+	runImageName string
+	exitCode     int64
+	textChan     chan string
+	nodes        map[string]*tview.TreeNode
 }
 
 func NewTermui(appName string, bldr *builder.Builder, runImageName string) *Termui {
 	return &Termui{
-		appName:       appName,
-		bldr:          bldr,
-		runImageName:  runImageName,
-		app:           tview.NewApplication(),
-		buildpackChan: make(chan dist.ModuleInfo, 50),
-		textChan:      make(chan string, 50),
-		nodes:         map[string]*tview.TreeNode{},
+		appName:      appName,
+		bldr:         bldr,
+		runImageName: runImageName,
+		app:          tview.NewApplication(),
+		textChan:     make(chan string, 50),
+		nodes:        map[string]*tview.TreeNode{},
 	}
 }
 
 // Run starts the terminal UI process in the foreground
 // and the passed in function in the background
 func (s *Termui) Run(funk func()) error {
+	s.currentPage = NewDetect(s.app, s.bldr)
 	go func() {
 		funk()
 		s.showBuildStatus()
@@ -77,7 +77,6 @@ func (s *Termui) Run(funk func()) error {
 	go s.handle()
 	defer s.stop()
 
-	s.currentPage = NewDetect(s.app, s.buildpackChan, s.bldr)
 	return s.app.Run()
 }
 
@@ -89,15 +88,16 @@ func (s *Termui) handle() {
 	var detectLogs []string
 
 	for txt := range s.textChan {
+		detect, detecting := s.currentPage.(*Detect)
 		switch {
 		// We need a line that signals when detect phase is completed.
 		// Since the phase order is: analyze -> detect -> restore -> build -> ...
 		// "===> RESTORING" would be the best option. But since restore is optional,
 		// "===> BUILDING" serves as the next best option.
-		case strings.Contains(txt, "===> BUILDING"):
+		case detecting && strings.Contains(txt, "===> BUILDING"):
 			s.currentPage.Stop()
 
-			s.currentPage = NewDashboard(s.app, s.appName, s.bldr, s.runImageName, collect(s.buildpackChan), detectLogs)
+			s.currentPage = NewDashboard(s.app, s.appName, s.bldr, s.runImageName, detect.buildpacks, detect.extensions, detectLogs)
 			s.currentPage.Handle(txt)
 		default:
 			detectLogs = append(detectLogs, txt)
@@ -196,15 +196,4 @@ func (s *Termui) showBuildStatus() {
 	}
 
 	s.textChan <- "[red::b]\n\nBUILD FAILED"
-}
-
-func collect(buildpackChan chan dist.ModuleInfo) []dist.ModuleInfo {
-	close(buildpackChan)
-
-	var result []dist.ModuleInfo
-	for txt := range buildpackChan {
-		result = append(result, txt)
-	}
-
-	return result
 }
