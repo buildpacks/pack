@@ -366,7 +366,10 @@ func testArchive(t *testing.T, when spec.G, it spec.S) {
 				})
 
 				it.After(func() {
-					h.AssertNil(t, os.Chmod(lockedDir, 0777))
+					// lockedDir is not set when it.Before skipped the spec
+					if lockedDir != "" {
+						h.AssertNil(t, os.Chmod(lockedDir, 0777))
+					}
 				})
 
 				it("returns an error when the directory is included", func() {
