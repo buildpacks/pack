@@ -550,7 +550,7 @@ func testCreateCommand(t *testing.T, when spec.G, it spec.S) {
 					it("creates a builder with the given targets", func() {
 						command.SetArgs([]string{
 							"some/builder",
-							"--target", "linux/amd64",
+							"--targets", "linux/amd64",
 							"--config", builderConfigPath,
 						})
 						h.AssertNil(t, command.Execute())
