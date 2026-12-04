@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796382460146,
+  "lastUpdate": 1796388652501,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -15886,6 +15886,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 182046327659,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "jogdandpranav2007@gmail.com",
+            "name": "Pranav Jogdand",
+            "username": "PranavJogdand"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "e466bfc05943cdb302327b513ae9e4e9ed52ef3d",
+          "message": "ci: check the PR Documentation section and open docs issues on merge (#2727)\n\nAdd a check that the Documentation section of the PR template is\nanswered, and open an issue in buildpacks/docs when a PR marked as\nneeding documentation is merged without a docs link. The template's\nlink now points at the docs repo.\n\nSigned-off-by: Pranav-IIITM <jogdandpranav2007@gmail.com>\nCo-authored-by: Juan Bustamante <bustamantejj@gmail.com>",
+          "timestamp": "2026-12-04T12:46:45Z",
+          "tree_id": "c1ec7ffbf514aa3bb499db8e2ba273e7db821c1b",
+          "url": "https://github.com/buildpacks/pack/commit/e466bfc05943cdb302327b513ae9e4e9ed52ef3d"
+        },
+        "date": 1796388650976,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 204468776157,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
