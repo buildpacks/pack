@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796216919001,
+  "lastUpdate": 1796382460146,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -15856,6 +15856,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 215497600528,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "bustamantejj@gmail.com",
+            "name": "Juan Bustamante",
+            "username": "jjbustamante"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8992d4461bd1d48dfbb22081c604b2aa9b6bc8c4",
+          "message": "Label new contributions from a schedule, not pull_request_target (#2775)\n\nGitHub blocks pull_request_target by default on public repositories as\nof 2026-12-02, so every run of this workflow now ends in\nstartup_failure and nothing new gets labelled. The labeler in\nprivileged-pr-process.yml fails the same way, which is how we know the\ntrigger is the cause rather than the workflow.\n\nNothing in this job reads the contributed code: it calls issues.get and\naddLabels and that is all. The only reason it needed the privileged\ntrigger was a writable token for fork pull requests, and a scheduled run\nin the base repository has one without granting fork code anything. So\ndrop the trigger instead of asking for a policy exception.\n\nlistForRepo returns issues and pull requests together, so one pass\ncovers both. The sweep only considers items opened inside a lookback\nwindow, two days by default, because the previous workflow only fired on\nopened and a sweep over everything would pull the whole backlog into the\ntriage queue. workflow_dispatch takes a larger since_days to backfill on\npurpose, and a dry_run input to see what a window would touch first.\n\nDependabot is still kept out of the batch, now by both the dependencies\nlabel and the author, and the author check no longer races the label\nbecause the sweep runs long after the pull request is opened.\n\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\nCo-authored-by: Claude Opus 5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-04T06:03:51-05:00",
+          "tree_id": "e6deffb2358e60fd2247512146088d9563c04aef",
+          "url": "https://github.com/buildpacks/pack/commit/8992d4461bd1d48dfbb22081c604b2aa9b6bc8c4"
+        },
+        "date": 1796382458971,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 182046327659,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
