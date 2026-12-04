@@ -1,0 +1,88 @@
+name: "Triage sweep"
+# Labels newly opened issues and pull requests status/triage so that triage has a batch to
+# work through. This replaces doing it from pull_request_target, which GitHub blocks by
+# default on public repositories as of 2026-12-02. Nothing here reads the contributed code,
+# so a scheduled run in the base repository is enough and no privileged trigger is needed.
+#
+# The sweep only considers items opened inside a lookback window, so the existing backlog
+# is left as it is. Run it by hand with a larger since_days to backfill deliberately.
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+    inputs:
+      since_days:
+        description: "Only consider items opened within this many days"
+        required: false
+        default: "2"
+      dry_run:
+        description: "Report what would be labelled without labelling it"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  issues: write
+  pull-requests: write
+
+jobs:
+  add-triage-label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add status/triage to new contributions
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const sinceDays = Number(context.payload.inputs?.since_days ?? 2);
+            const dryRun = context.payload.inputs?.dry_run === 'true';
+            if (!Number.isFinite(sinceDays) || sinceDays <= 0) {
+              core.setFailed(`since_days must be a positive number, got ${sinceDays}`);
+              return;
+            }
+            const cutoff = new Date(Date.now() - sinceDays * 86400000);
+            core.info(`Considering items opened since ${cutoff.toISOString()} (${sinceDays}d).`);
+
+            // listForRepo returns issues and pull requests together, which is what we want.
+            const items = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', sort: 'created', direction: 'desc', per_page: 100,
+            });
+
+            const labelled = [], skipped = [];
+            for (const item of items) {
+              if (new Date(item.created_at) < cutoff) continue;
+
+              const labels = item.labels.map(l => typeof l === 'string' ? l : l.name);
+
+              // Anything already categorised is left alone. A status/ label means a template
+              // or one of the bots that file their own issues has set one. The dependencies
+              // label means dependabot, whose pull requests are reviewed as a group rather
+              // than through triage; its author is checked too, in case the label is missing.
+              const categorised = labels.filter(l => l.startsWith('status/') || l === 'dependencies');
+              if (categorised.length > 0) {
+                skipped.push(`#${item.number} carries ${categorised.join(', ')}`);
+                continue;
+              }
+              if (item.user?.login === 'dependabot[bot]') {
+                skipped.push(`#${item.number} is a dependabot contribution`);
+                continue;
+              }
+
+              if (dryRun) {
+                labelled.push(`#${item.number} (dry run)`);
+                continue;
+              }
+              await github.rest.issues.addLabels({
+                owner, repo, issue_number: item.number, labels: ['status/triage'],
+              });
+              labelled.push(`#${item.number}`);
+            }
+
+            core.info(`Scanned ${items.length} open item(s) in total.`);
+            core.info(`Skipped ${skipped.length}: ${skipped.join('; ') || 'none'}`);
+            core.info(`Labelled ${labelled.length}: ${labelled.join(', ') || 'none'}`);
+            await core.summary
+              .addHeading('Triage sweep', 3)
+              .addRaw(`Window: ${sinceDays} day(s) back, from ${cutoff.toISOString()}.`)
+              .addList(labelled.length ? labelled : ['nothing to label'])
+              .write();
