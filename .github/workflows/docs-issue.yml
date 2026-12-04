@@ -1,19 +1,25 @@
 name: "Create Docs Issue"
-# NOTE: This workflow is privileged, and shouldn't be used to checkout the repo or run any of the PR code
-# See more in: https://securitylab.github.com/research/github-actions-preventing-pwn-requests
+# Runs on push to main, not pull_request_target, which GitHub blocks by default on public
+# repositories as of 2026-12-02. A push runs in the base repository with its secrets and a
+# writable token, and looks up the merged PR from the commit.
+# NOTE: This workflow uses a secret, and shouldn't be used to checkout the repo or run any of the PR code.
+#
+# Run it by hand with a PR number to test the setup or to process a PR merged while it wasn't running.
 on:
-  pull_request_target:
-    types: [closed]
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      pr:
+        description: "Number of a merged pull request to process"
+        required: true
 
 permissions:
+  contents: read
   pull-requests: write
-
-concurrency:
-  group: docs-issue-${{ github.event.pull_request.number }}
 
 jobs:
   docs-issue:
-    if: github.event.pull_request.merged == true && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-latest
     env:
       DOCS_BOT_TOKEN: ${{ secrets.DOCS_BOT_TOKEN }}
@@ -23,10 +29,29 @@ jobs:
         uses: actions/github-script@v7
         with:
           script: |
-            const { data: pr } = await github.rest.pulls.get({
-              ...context.repo,
-              pull_number: context.payload.pull_request.number,
-            });
+            let number = Number(context.payload.inputs?.pr || 0);
+            if (!number) {
+              // Find the PR whose merge produced this commit; a direct push to main has none.
+              const { data: prs } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                ...context.repo,
+                commit_sha: context.sha,
+              });
+              number = prs.find(p => p.merge_commit_sha === context.sha)?.number;
+              if (!number) {
+                core.info(`No merged pull request produced ${context.sha}.`);
+                return;
+              }
+            }
+
+            const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: number });
+            if (!pr.merged_at) {
+              core.setFailed(`#${number} is not merged.`);
+              return;
+            }
+            if (pr.user.login === 'dependabot[bot]') {
+              core.info(`Skipped: #${number} is from dependabot.`);
+              return;
+            }
 
             const body = (pr.body || '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
             const section = body.split(/^##[ \t]+Documentation[ \t]*$/m)[1]?.split(/^## /m)[0];
@@ -35,12 +60,22 @@ jobs:
 
             // Only "Yes" with the number still blank; anything already linked is left alone.
             const linked = yes && /#\d+|https?:\/\//.test(yes[1]);
-            core.setOutput('needed', String(Boolean(yes && !no && !linked)));
+            const needed = Boolean(yes && !no && !linked);
+            core.info(`#${number}: docs issue ${needed ? 'needed' : 'not needed'}.`);
+            core.setOutput('needed', String(needed));
+            core.setOutput('pr', JSON.stringify({
+              number: pr.number,
+              title: pr.title,
+              author: pr.user.login,
+              milestone: pr.milestone?.title ?? '',
+            }));
 
       - name: Create the docs issue
         id: issue
         if: steps.check.outputs.needed == 'true' && env.DOCS_BOT_TOKEN != ''
         uses: actions/github-script@v7
+        env:
+          PR: ${{ steps.check.outputs.pr }}
         with:
           github-token: ${{ secrets.DOCS_BOT_TOKEN }}
           script: |
@@ -49,7 +84,7 @@ jobs:
             const MARKER_PREFIX = 'pack-pr';
 
             const [owner, repo] = DOCS_REPO.split('/');
-            const pr = context.payload.pull_request;
+            const pr = JSON.parse(process.env.PR);
             const packPr = `${context.repo.owner}/${context.repo.repo}#${pr.number}`;
             const marker = `<!-- ${MARKER_PREFIX}: ${packPr} -->`;
 
@@ -66,10 +101,10 @@ jobs:
 
             if (!issue) {
               const lines = [`${packPr} was merged and marked as needing documentation.`];
-              if (pr.milestone) lines.push(`It ships in pack milestone ${pr.milestone.title}.`);
+              if (pr.milestone) lines.push(`It ships in pack milestone ${pr.milestone}.`);
               lines.push(
                 '',
-                `@${pr.user.login}, could you open a docs PR for this change? Please merge it around the pack release, because buildpacks.io redeploys as soon as docs \`main\` changes.`,
+                `@${pr.author}, could you open a docs PR for this change? Please merge it around the pack release, because buildpacks.io redeploys as soon as docs \`main\` changes.`,
                 '',
                 marker,
               );
@@ -86,6 +121,7 @@ jobs:
         if: steps.issue.outputs.number != ''
         uses: actions/github-script@v7
         env:
+          PR: ${{ steps.check.outputs.pr }}
           DOCS_ISSUE: ${{ steps.issue.outputs.number }}
         with:
           script: |
@@ -96,7 +132,7 @@ jobs:
             const link = `${DOCS_REPO}#${process.env.DOCS_ISSUE}`;
             const { data: pr } = await github.rest.pulls.get({
               ...context.repo,
-              pull_number: context.payload.pull_request.number,
+              pull_number: JSON.parse(process.env.PR).number,
             });
 
             // Re-read just before writing and replace only the "Yes, see ..." line, so other edits are kept.
