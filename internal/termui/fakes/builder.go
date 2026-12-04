@@ -8,14 +8,16 @@ import (
 type Builder struct {
 	baseImageName       string
 	buildpacks          []dist.ModuleInfo
+	extensions          []dist.ModuleInfo
 	lifecycleDescriptor builder.LifecycleDescriptor
 	stack               builder.StackMetadata
 }
 
-func NewBuilder(baseImageName string, buildpacks []dist.ModuleInfo, lifecycleDescriptor builder.LifecycleDescriptor, stack builder.StackMetadata) *Builder {
+func NewBuilder(baseImageName string, buildpacks, extensions []dist.ModuleInfo, lifecycleDescriptor builder.LifecycleDescriptor, stack builder.StackMetadata) *Builder {
 	return &Builder{
 		baseImageName:       baseImageName,
 		buildpacks:          buildpacks,
+		extensions:          extensions,
 		lifecycleDescriptor: lifecycleDescriptor,
 		stack:               stack,
 	}
@@ -28,6 +30,8 @@ func (b *Builder) BaseImageName() string {
 func (b *Builder) Buildpacks() []dist.ModuleInfo {
 	return b.buildpacks
 }
+
+func (b *Builder) Extensions() []dist.ModuleInfo { return b.extensions }
 
 func (b *Builder) LifecycleDescriptor() builder.LifecycleDescriptor {
 	return b.lifecycleDescriptor
