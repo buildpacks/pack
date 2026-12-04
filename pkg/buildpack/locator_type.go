@@ -54,7 +54,7 @@ func (l LocatorType) String() string {
 // If a type cannot be determined, `INVALID_LOCATOR` will be returned. If an error
 // is encountered, it will be returned.
 func GetLocatorType(locator string, relativeBaseDir string, buildpacksFromBuilder []dist.ModuleInfo) (LocatorType, error) {
-	if locator == deprecatedFromBuilderPrefix {
+	if locator == fromBuilderPrefix || locator == deprecatedFromBuilderPrefix {
 		return FromBuilderLocator, nil
 	}
 
@@ -79,6 +79,17 @@ func GetLocatorType(locator string, relativeBaseDir string, buildpacksFromBuilde
 	}
 
 	return parseNakedLocator(locator, relativeBaseDir, buildpacksFromBuilder), nil
+}
+
+// DeprecatedFromBuilderReplacement returns the canonical URN equivalent of a legacy from=builder locator.
+func DeprecatedFromBuilderReplacement(locator string) (string, bool) {
+	if locator == deprecatedFromBuilderPrefix {
+		return fromBuilderPrefix, true
+	}
+	if strings.HasPrefix(locator, deprecatedFromBuilderPrefix+":") {
+		return fromBuilderPrefix + strings.TrimPrefix(locator, deprecatedFromBuilderPrefix), true
+	}
+	return "", false
 }
 
 func HasDockerLocator(locator string) bool {
