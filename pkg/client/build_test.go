@@ -757,7 +757,7 @@ func testBuild(t *testing.T, when spec.G, it spec.S) {
 			})
 
 			when("from=builder:id@version", func() {
-				it("builder order is prepended", func() {
+				it("builder order is prepended and the legacy prefix is deprecated", func() {
 					h.AssertNil(t, subject.Build(context.TODO(), BuildOptions{
 						Image:      "some/app",
 						Builder:    defaultBuilderName,
@@ -767,12 +767,41 @@ func testBuild(t *testing.T, when spec.G, it spec.S) {
 						},
 					}))
 					h.AssertEq(t, fakeLifecycle.Opts.Builder.Name(), defaultBuilderImage.Name())
+					logOutput := outBuf.String() + errBuf.String()
+					h.AssertContains(t, logOutput, "is deprecated; use")
+					h.AssertContains(t, logOutput, "urn:cnb:builder:buildpack.1.id@buildpack.1.version")
 
 					assertOrderEquals(`[[order]]
 
   [[order.group]]
     id = "buildpack.1.id"
     version = "buildpack.1.version"
+`)
+				})
+			})
+
+			when("urn:cnb:builder", func() {
+				it("uses the builder order", func() {
+					h.AssertNil(t, subject.Build(context.TODO(), BuildOptions{
+						Image:      "some/app",
+						Builder:    defaultBuilderName,
+						ClearCache: true,
+						Buildpacks: []string{
+							"urn:cnb:builder",
+						},
+					}))
+
+					assertOrderEquals(`[[order]]
+
+  [[order.group]]
+    id = "buildpack.1.id"
+    version = "buildpack.1.version"
+
+[[order]]
+
+  [[order.group]]
+    id = "buildpack.2.id"
+    version = "buildpack.2.version"
 `)
 				})
 			})
