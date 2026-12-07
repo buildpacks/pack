@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796388652501,
+  "lastUpdate": 1796677517214,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -15916,6 +15916,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 204468776157,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "emorley@salesforce.com",
+            "name": "Ed Morley",
+            "username": "edmorley"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "40be3ff1266d5c7fbac5e94d09de04cd7abfcf91",
+          "message": "deps: bump lifecycle to v0.21.31 (#2780)\n\nBumps both the default lifecycle version used for builders that don't\nspecify an explicit lifecycle version (`DefaultLifecycleVersion`), and\nthe lifecycle library version used by Pack itself (in `go.mod`), from\nv0.21.29 to v0.21.31, so that Pack v0.41.0 ships with the latest\nlifecycle patch release.\n\nhttps://github.com/buildpacks/lifecycle/releases/tag/v0.21.30\nhttps://github.com/buildpacks/lifecycle/releases/tag/v0.21.31\n\nThe other `go.mod` changes are the indirect dependency versions that\nlifecycle v0.21.31 requires.\n\nResolves #2779.\n\nSigned-off-by: Ed Morley <emorley@salesforce.com>",
+          "timestamp": "2026-12-07T15:59:51-05:00",
+          "tree_id": "7bc63b7894388f7b9b70c81cca47825e72a864e2",
+          "url": "https://github.com/buildpacks/pack/commit/40be3ff1266d5c7fbac5e94d09de04cd7abfcf91"
+        },
+        "date": 1796677515506,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 228608934853,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
