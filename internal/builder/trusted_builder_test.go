@@ -3,6 +3,7 @@ package builder_test
 import (
 	"testing"
 
+	"github.com/google/go-containerregistry/pkg/name"
 	"github.com/heroku/color"
 	"github.com/sclevine/spec"
 	"github.com/sclevine/spec/report"
@@ -20,6 +21,16 @@ func TestTrustedBuilder(t *testing.T) {
 }
 
 func trustedBuilder(t *testing.T, when spec.G, it spec.S) {
+	when("TrustedBuilders", func() {
+		it("contain valid image references", func() {
+			for _, trustedBuilder := range bldr.TrustedBuilders {
+				if _, err := name.ParseReference(trustedBuilder, name.WithDefaultTag("")); err != nil {
+					t.Errorf("trusted builder %q is not a valid image reference: %v", trustedBuilder, err)
+				}
+			}
+		})
+	})
+
 	when("SuggestedBuilders", func() {
 		it("are all trusted", func() {
 			for _, suggestedBuilder := range bldr.SuggestedBuilders {
