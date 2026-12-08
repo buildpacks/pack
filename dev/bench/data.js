@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796677517214,
+  "lastUpdate": 1796745651645,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -15946,6 +15946,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 228608934853,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "rsoerensen@salesforce.com",
+            "name": "Rune Soerensen",
+            "username": "runesoerensen"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "5d689d397b417cdb5de34125166933628a1f1ae0",
+          "message": "Separate `TrustedBuilders` from `SuggestedBuilders` (#2575)\n\n* Separate `TrustedBuilders` from `SuggestedBuilders`\n\nSigned-off-by: Rune Soerensen <rsoerensen@salesforce.com>\n\n* Update test descriptions to use \"known trusted builder\" wording\n\nSigned-off-by: Rune Soerensen <rsoerensen@salesforce.com>\n\n* Avoid mutating suggested builders\n\nSigned-off-by: Rune Soerensen <rsoerensen@salesforce.com>\n\n* Validate trusted builder references\n\nSigned-off-by: Rune Soerensen <rsoerensen@salesforce.com>\n\n* Document trusted builder matching\n\nSigned-off-by: Rune Soerensen <rsoerensen@salesforce.com>\n\n---------\n\nSigned-off-by: Rune Soerensen <rsoerensen@salesforce.com>",
+          "timestamp": "2026-12-08T10:56:12-05:00",
+          "tree_id": "74373930d7731dcd0eb2df8fab6b6c3d1585bf00",
+          "url": "https://github.com/buildpacks/pack/commit/5d689d397b417cdb5de34125166933628a1f1ae0"
+        },
+        "date": 1796745650488,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 225478595675,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
