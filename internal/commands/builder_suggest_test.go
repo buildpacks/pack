@@ -38,6 +38,15 @@ func testSuggestCommand(t *testing.T, when spec.G, it spec.S) {
 		logger = logging.NewLogWithWriters(&outBuf, &outBuf)
 	})
 
+	when("#BuilderSuggest", func() {
+		it("does not reorder SuggestedBuilders", func() {
+			original := append([]bldr.SuggestedBuilder(nil), bldr.SuggestedBuilders...)
+			mockClient.EXPECT().InspectBuilder(gomock.Any(), false).Return(nil, errors.New("some error")).AnyTimes()
+			h.AssertNil(t, commands.BuilderSuggest(logger, mockClient).Execute())
+			h.AssertEq(t, bldr.SuggestedBuilders, original)
+		})
+	})
+
 	when("#WriteSuggestedBuilder", func() {
 		when("description metadata exists", func() {
 			it.Before(func() {
@@ -47,7 +56,7 @@ func testSuggestCommand(t *testing.T, when spec.G, it spec.S) {
 			})
 
 			it("displays descriptions from metadata", func() {
-				commands.WriteSuggestedBuilder(logger, mockClient, []bldr.KnownBuilder{{
+				commands.WriteSuggestedBuilder(logger, mockClient, []bldr.SuggestedBuilder{{
 					Vendor:             "Builder",
 					Image:              "gcr.io/some/builder:latest",
 					DefaultDescription: "Default description",
@@ -65,7 +74,7 @@ func testSuggestCommand(t *testing.T, when spec.G, it spec.S) {
 			})
 
 			it("displays default descriptions", func() {
-				commands.WriteSuggestedBuilder(logger, mockClient, []bldr.KnownBuilder{{
+				commands.WriteSuggestedBuilder(logger, mockClient, []bldr.SuggestedBuilder{{
 					Vendor:             "Builder",
 					Image:              "gcr.io/some/builder:latest",
 					DefaultDescription: "Default description",
@@ -81,7 +90,7 @@ func testSuggestCommand(t *testing.T, when spec.G, it spec.S) {
 			})
 
 			it("displays default descriptions", func() {
-				commands.WriteSuggestedBuilder(logger, mockClient, []bldr.KnownBuilder{{
+				commands.WriteSuggestedBuilder(logger, mockClient, []bldr.SuggestedBuilder{{
 					Vendor:             "Builder",
 					Image:              "gcr.io/some/builder:latest",
 					DefaultDescription: "Default description",
