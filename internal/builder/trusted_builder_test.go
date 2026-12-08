@@ -20,6 +20,16 @@ func TestTrustedBuilder(t *testing.T) {
 }
 
 func trustedBuilder(t *testing.T, when spec.G, it spec.S) {
+	when("SuggestedBuilders", func() {
+		it("are all trusted", func() {
+			for _, suggestedBuilder := range bldr.SuggestedBuilders {
+				if !bldr.IsKnownTrustedBuilder(suggestedBuilder.Image) {
+					t.Errorf("suggested builder %q is missing from TrustedBuilders", suggestedBuilder.Image)
+				}
+			}
+		})
+	})
+
 	when("IsKnownTrustedBuilder", func() {
 		it("matches tagless known builders against any tag in the same repository", func() {
 			h.AssertTrue(t, bldr.IsKnownTrustedBuilder("paketobuildpacks/builder-jammy-base"))
