@@ -7,6 +7,7 @@ import (
 )
 
 // TrustedBuilders is a flat list of builder image names that are trusted by default.
+// Tagless entries trust every tag in their repository; tagged entries require an exact match.
 var TrustedBuilders = []string{
 	"gcr.io/buildpacks/builder:google-22",
 	"heroku/builder:26",
