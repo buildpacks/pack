@@ -39,7 +39,9 @@ func suggestSettingBuilder(logger logging.Logger, inspector BuilderInspector) {
 }
 
 func suggestBuilders(logger logging.Logger, client BuilderInspector) {
-	WriteSuggestedBuilder(logger, client, bldr.SuggestedBuilders)
+	suggestedBuilders := make([]bldr.SuggestedBuilder, len(bldr.SuggestedBuilders))
+	copy(suggestedBuilders, bldr.SuggestedBuilders)
+	WriteSuggestedBuilder(logger, client, suggestedBuilders)
 }
 
 func WriteSuggestedBuilder(logger logging.Logger, inspector BuilderInspector, builders []bldr.SuggestedBuilder) {
