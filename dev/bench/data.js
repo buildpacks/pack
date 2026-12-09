@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796745651645,
+  "lastUpdate": 1796779369523,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -15976,6 +15976,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 225478595675,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "014757e2ba95a852754039b21887262445263a50",
+          "message": "build(deps): bump the go-dependencies group with 2 updates (#2781)\n\nBumps the go-dependencies group with 2 updates: [github.com/go-git/go-git/v5](https://github.com/go-git/go-git) and [golang.org/x/crypto](https://github.com/golang/crypto).\n\n\nUpdates `github.com/go-git/go-git/v5` from 5.19.3 to 5.19.4\n- [Release notes](https://github.com/go-git/go-git/releases)\n- [Changelog](https://github.com/go-git/go-git/blob/main/HISTORY.md)\n- [Commits](https://github.com/go-git/go-git/compare/v5.19.3...v5.19.4)\n\nUpdates `golang.org/x/crypto` from 0.59.0 to 0.60.0\n- [Commits](https://github.com/golang/crypto/compare/v0.59.0...v0.60.0)\n\n---\nupdated-dependencies:\n- dependency-name: github.com/go-git/go-git/v5\n  dependency-version: 5.19.4\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: go-dependencies\n- dependency-name: golang.org/x/crypto\n  dependency-version: 0.60.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: go-dependencies\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>\nCo-authored-by: Juan Bustamante <bustamantejj@gmail.com>",
+          "timestamp": "2026-12-09T01:17:32Z",
+          "tree_id": "b0ef4fb5d2bc91a6b8f2726a65205e86dcc44a69",
+          "url": "https://github.com/buildpacks/pack/commit/014757e2ba95a852754039b21887262445263a50"
+        },
+        "date": 1796779367620,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 231358612086,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
