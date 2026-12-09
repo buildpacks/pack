@@ -38,6 +38,10 @@ func testGetLocatorType(t *testing.T, when spec.G, it spec.S) {
 			expectedType: buildpack.FromBuilderLocator,
 		},
 		{
+			locator:      "urn:cnb:builder",
+			expectedType: buildpack.FromBuilderLocator,
+		},
+		{
 			locator:      "from=builder:some-bp",
 			builderBPs:   []dist.ModuleInfo{{ID: "some-bp", Version: "some-version"}},
 			expectedType: buildpack.IDLocator,
@@ -187,6 +191,29 @@ func testGetLocatorType(t *testing.T, when spec.G, it spec.S) {
 
 				h.AssertEq(t, actualType, tc.expectedType)
 			})
+		})
+	}
+}
+
+func TestDeprecatedFromBuilderReplacement(t *testing.T) {
+	for _, tc := range []struct {
+		locator     string
+		replacement string
+		deprecated  bool
+	}{
+		{locator: "from=builder", replacement: "urn:cnb:builder", deprecated: true},
+		{
+			locator:     "from=builder:some-bp@1.2.3",
+			replacement: "urn:cnb:builder:some-bp@1.2.3",
+			deprecated:  true,
+		},
+		{locator: "urn:cnb:builder", replacement: "", deprecated: false},
+		{locator: "some-bp", replacement: "", deprecated: false},
+	} {
+		t.Run(tc.locator, func(t *testing.T) {
+			actual, deprecated := buildpack.DeprecatedFromBuilderReplacement(tc.locator)
+			h.AssertEq(t, actual, tc.replacement)
+			h.AssertEq(t, deprecated, tc.deprecated)
 		})
 	}
 }
