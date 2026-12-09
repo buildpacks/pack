@@ -971,6 +971,68 @@ func testBuild(t *testing.T, when spec.G, it spec.S) {
 				})
 			})
 
+			when("from=builder is set last and three buildpacks are declared", func() {
+				it("keeps every builder order group", func() {
+					var declared []string
+					for _, bp := range []dist.ModuleInfo{
+						{ID: "buildpack.add.1.id", Version: "buildpack.add.1.version"},
+						{ID: "buildpack.add.2.id", Version: "buildpack.add.2.version"},
+						{ID: "buildpack.add.3.id", Version: "buildpack.add.3.version"},
+					} {
+						declared = append(declared, ifakes.CreateBuildpackTar(t, tmpDir, dist.BuildpackDescriptor{
+							WithAPI:    api.MustParse("0.3"),
+							WithInfo:   bp,
+							WithStacks: []dist.Stack{{ID: defaultBuilderStackID}},
+							WithOrder:  nil,
+						}))
+					}
+
+					h.AssertNil(t, subject.Build(context.TODO(), BuildOptions{
+						Image:      "some/app",
+						Builder:    defaultBuilderName,
+						ClearCache: true,
+						Buildpacks: append(declared, "from=builder"),
+					}))
+
+					assertOrderEquals(`[[order]]
+
+  [[order.group]]
+    id = "buildpack.add.1.id"
+    version = "buildpack.add.1.version"
+
+  [[order.group]]
+    id = "buildpack.add.2.id"
+    version = "buildpack.add.2.version"
+
+  [[order.group]]
+    id = "buildpack.add.3.id"
+    version = "buildpack.add.3.version"
+
+  [[order.group]]
+    id = "buildpack.1.id"
+    version = "buildpack.1.version"
+
+[[order]]
+
+  [[order.group]]
+    id = "buildpack.add.1.id"
+    version = "buildpack.add.1.version"
+
+  [[order.group]]
+    id = "buildpack.add.2.id"
+    version = "buildpack.add.2.version"
+
+  [[order.group]]
+    id = "buildpack.add.3.id"
+    version = "buildpack.add.3.version"
+
+  [[order.group]]
+    id = "buildpack.2.id"
+    version = "buildpack.2.version"
+`)
+				})
+			})
+
 			when("meta-buildpack is used", func() {
 				it("resolves buildpack from builder", func() {
 					buildpackTar := ifakes.CreateBuildpackTar(t, tmpDir, dist.BuildpackDescriptor{
