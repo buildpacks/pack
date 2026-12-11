@@ -1,0 +1,168 @@
+name: "Check Ubuntu PPA delivery"
+# delivery / ubuntu uploads a source package with debuild -S and dput, then exits. Launchpad
+# compiles it afterwards, on its own builders, asynchronously. The delivery job therefore only
+# ever reports "the source was accepted" and never "a package was built and published", so a
+# PPA that cannot build anything looks exactly like a healthy one.
+#
+# That is not hypothetical: focal reported success for nine consecutive releases while
+# publishing nothing, because the newest Go in ppa:longsleep/golang-backports for focal could
+# not satisfy pack's go directive. Nobody noticed until the failure was traced by hand.
+#
+# This compares the newest pack-cli binary actually published per series against the newest
+# pack release, and opens an issue when they diverge. Polling right after dput was considered
+# instead and rejected: Launchpad queue times are unbounded, so "not built yet" and "will
+# never build" are indistinguishable on release day, and the job would fail spuriously.
+on:
+  schedule:
+    - cron: '0 2 * * 1,4'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Report drift without opening an issue"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check-ppa:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compare published PPA binaries against the latest release
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const { owner, repo } = context.repo;
+            const dryRun = context.payload.inputs?.dry_run === 'true';
+
+            const ARCHIVE = 'https://api.launchpad.net/1.0/~cncf-buildpacks/+archive/ubuntu/pack-cli';
+            const ISSUE_TITLE = 'Ubuntu PPA is behind the latest pack release';
+
+            // The series we deliver to live in one place: the delivery matrix. Read them from
+            // there rather than repeating the list, so adding or dropping a series cannot
+            // leave this check silently watching the wrong set.
+            const workflow = fs.readFileSync('.github/workflows/delivery-ubuntu.yml', 'utf8');
+            const matrix = /^\s*target:\s*\[([^\]]+)\]/m.exec(workflow);
+            if (!matrix) {
+              core.setFailed('Could not read the target matrix from .github/workflows/delivery-ubuntu.yml');
+              return;
+            }
+            const series = matrix[1].split(',').map(s => s.trim()).filter(Boolean);
+            core.info(`Delivery matrix: ${series.join(', ')}`);
+
+            const parseVersion = v => {
+              const m = /^(\d+)\.(\d+)\.(\d+)/.exec(v);
+              return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
+            };
+            const cmpVersion = (a, b) => {
+              for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return a[i] < b[i] ? -1 : 1;
+              return 0;
+            };
+
+            // Launchpad paginates its collections.
+            async function lpCollection(url) {
+              const out = [];
+              let next = url;
+              while (next) {
+                const res = await fetch(next, { headers: { Accept: 'application/json' } });
+                if (!res.ok) throw new Error(`Launchpad returned ${res.status} for ${next}`);
+                const page = await res.json();
+                out.push(...(page.entries || []));
+                next = page.next_collection_link || null;
+              }
+              return out;
+            }
+
+            const release = await github.rest.repos.getLatestRelease({ owner, repo });
+            const releaseVersion = release.data.tag_name.replace(/^v/, '');
+            const rv = parseVersion(releaseVersion);
+            if (!rv) {
+              core.setFailed(`Could not parse a version out of release tag ${release.data.tag_name}`);
+              return;
+            }
+            core.info(`Latest release: ${releaseVersion}`);
+
+            // Newest published binary per series, taking the maximum across architectures.
+            // armhf lags chronically and must not mask a healthy amd64/arm64.
+            const newest = new Map();
+            const binaries = await lpCollection(
+              `${ARCHIVE}?ws.op=getPublishedBinaries&binary_name=pack-cli&exact_match=true&status=Published`);
+            for (const e of binaries) {
+              const parts = e.distro_arch_series_link.split('/');
+              const s = parts[parts.length - 2];
+              const v = parseVersion(e.binary_package_version);
+              if (!v) continue;
+              const cur = newest.get(s);
+              if (!cur || cmpVersion(v, cur.v) > 0) newest.set(s, { v, raw: e.binary_package_version });
+            }
+
+            // For a series that is behind, say why: whether the source was ever accepted, and
+            // what Launchpad did with it. That is the difference between "the upload never
+            // happened" and "the upload happened and the build failed".
+            async function buildStates(series) {
+              const sources = await lpCollection(
+                `${ARCHIVE}?ws.op=getPublishedSources&source_name=pack-cli&exact_match=true`
+                + `&version=${encodeURIComponent(`${releaseVersion}-0ubuntu1~${series}`)}`);
+              if (sources.length === 0) return null;
+              const builds = await lpCollection(`${sources[0].self_link}?ws.op=getBuilds`);
+              return builds.map(b => ({ arch: b.arch_tag, state: b.buildstate, url: b.web_link }));
+            }
+
+            const rows = [], behind = [];
+            for (const s of series) {
+              const cur = newest.get(s);
+              const isBehind = !cur || cmpVersion(cur.v, rv) < 0;
+              rows.push(`| \`${s}\` | ${cur ? `\`${cur.raw}\`` : '_never published_'} | ${isBehind ? '**behind**' : 'current'} |`);
+              core.info(`${s}: published=${cur ? cur.raw : 'NONE'} behind=${isBehind}`);
+              if (isBehind) behind.push({ series: s, states: await buildStates(s) });
+            }
+
+            const lead = behind.length === 0
+              ? `The Ubuntu PPA has published \`${releaseVersion}\` for every series in the delivery matrix.`
+              : `The Ubuntu PPA has not published \`${releaseVersion}\` for every series in the delivery matrix.`;
+            let body = `${lead}\n\n`
+              + `| series | newest published binary | |\n|---|---|---|\n${rows.join('\n')}\n\n`;
+            for (const b of behind) {
+              body += `### \`${b.series}\`\n\n`;
+              if (!b.states) {
+                body += `No \`${releaseVersion}-0ubuntu1~${b.series}\` source was ever accepted by Launchpad, so \`dput\` never delivered it.\n\n`;
+                continue;
+              }
+              body += `Source \`${releaseVersion}-0ubuntu1~${b.series}\` was accepted. Build states:\n\n`;
+              for (const st of b.states) body += `- \`${st.arch}\`: **${st.state}** — ${st.url}\n`;
+              body += '\n';
+            }
+            body += `Note that Launchpad refuses a second upload of a source version it has already accepted, and `
+              + `refuses it asynchronously by mail, so re-running delivery / ubuntu will not replace a failed build. `
+              + `Use **Retry build** on the builds above once the cause is fixed.\n\n`
+              + `_Raised by [${context.workflow}](${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId})._`;
+
+            await core.summary.addHeading('Ubuntu PPA delivery', 3).addRaw(body).write();
+
+            if (behind.length === 0) {
+              core.info('Every series in the matrix has published the latest release.');
+              return;
+            }
+            if (dryRun) {
+              core.info('Drift found; dry run, so no issue opened.');
+              return;
+            }
+
+            const open = await github.paginate(github.rest.issues.listForRepo, {
+              owner, repo, state: 'open', per_page: 100,
+            });
+            const existing = open.find(i => !i.pull_request && i.title === ISSUE_TITLE);
+            if (existing) {
+              await github.rest.issues.update({ owner, repo, issue_number: existing.number, body });
+              core.info(`Updated #${existing.number}.`);
+            } else {
+              const created = await github.rest.issues.create({
+                owner, repo, title: ISSUE_TITLE, body, labels: ['type/bug', 'status/triage'],
+              });
+              core.info(`Opened #${created.data.number}.`);
+            }
