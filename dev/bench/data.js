@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796779369523,
+  "lastUpdate": 1796996676583,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -16006,6 +16006,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 231358612086,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "bustamantejj@gmail.com",
+            "name": "Juan Bustamante",
+            "username": "jjbustamante"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "bc895ba664fc53b72e1a7dbc9f3ffc67884a31f9",
+          "message": "build(deps): bump Go to 1.27.5 and golang.org/x security deps (#2784)\n\nClears every finding from the scheduled release-image scan (#2749) and\nfrom govulncheck on main.\n\nGo 1.27.4 -> 1.27.5 fixes six stdlib advisories: GO-2026-7037, 7038,\n7039, 7049, 7051 and 7052. Four of those are reachable from pack's own\ncode (7038 via encoding/json, 7049 and 7051 via net/http, 7052 via\nnet/http/internal/http2).\n\ngolang.org/x/net v0.63.0 -> v0.65.0 fixes GO-2026-7051 and GO-2026-7052\non the vendored HTTP/2 stack. x/net is an indirect requirement, which is\nwhy the dependabot go-dependencies group never picked it up.\n\ngolang.org/x/crypto v0.60.0 -> v0.61.0 comes along with it; v0.61.0\nrequires x/net >= v0.64.0, x/sys v0.51.0, x/term v0.49.0 and x/text\nv0.45.0, so the golang.org/x family moves as a set.\n\n  govulncheck ./...   4 called, 2 imported -> no vulnerabilities found\n  grype on out/pack   7 findings          -> no vulnerabilities found\n\nmake verify, make build and make unit are clean on go1.27.5.\n\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\nCo-authored-by: Claude Opus 5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T08:40:08-05:00",
+          "tree_id": "da15f6ccc1f04ce33caac7faf246d3303021ff9f",
+          "url": "https://github.com/buildpacks/pack/commit/bc895ba664fc53b72e1a7dbc9f3ffc67884a31f9"
+        },
+        "date": 1796996675032,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 189759952706,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
