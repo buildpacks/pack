@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797003840299,
+  "lastUpdate": 1797005245977,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -16066,6 +16066,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 272835820296,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "bustamantejj@gmail.com",
+            "name": "Juan Bustamante",
+            "username": "jjbustamante"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "c28af527510195d78a6cc157a690c3de688390e0",
+          "message": "fix(delivery): retarget the Ubuntu PPA matrix on supported LTS series (#2786)\n\n* fix(delivery): drop end-of-life Ubuntu series from the PPA matrix\n\nThe ubuntu delivery matrix carried focal and plucky long after either\ncould produce a package. Last binary published per series:\n\n  noble    0.40.11  2026-11-13\n  jammy    0.40.11  2026-11-13\n  focal     0.40.2  2026-03-13\n  plucky    0.39.1  2025-12-11\n\nplucky (25.04) is Obsolete and inactive on Launchpad, and\nppa:longsleep/golang-backports publishes no golang package for it at\nall - its golang meta still points at a golang-1.25 that is not\ninstallable there. That is the error the v0.41.0 run surfaced:\n\n  golang : Depends: golang-1.25 but it is not installable\n\nfocal (20.04) is Supported only through ESM; standard support ended in\nApril 2025. More decisively, the newest Go the PPA carries for focal is\ngolang-1.25, so focal cannot build any go directive of 1.26 or later.\nThat is why its builds stopped at 0.40.2.\n\nOnly plucky failed visibly. focal failed silently, because the job\nuploads a source package with debuild -S and dput, so it reports\nsuccess and never learns whether Launchpad built it - which is how\nfocal went nine releases without anyone noticing.\n\njammy and noble both carry golang-1.27 and stay.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\n\n* feat(delivery): deliver the PPA to 26.04 LTS (resolute)\n\nresolute (26.04) has been Supported since 2026-04-23 and is now the\ncurrent LTS, but the matrix never gained it, so the newest LTS users\nget nothing from apt.\n\nppa:longsleep/golang-backports carries the same golang meta for\nresolute as for jammy and noble:\n\n  jammy     golang=2:1.27~0longsleep1  golang-1.27=1.27.4\n  noble     golang=2:1.27~0longsleep1  golang-1.27=1.27.4\n  resolute  golang=2:1.27~0longsleep1  golang-1.27=1.27.4\n\nso it needs no change to GO_DEP_PACKAGE_NAME, GO_DEP_ENTRY or\nGO_DEP_LIB_PATH, and ubuntu:resolute exists on Docker Hub.\n\n26.10 (stonking) is deliberately left out. The PPA publishes no golang\nmeta for it, only golang-1.27, so it would need per-series\nGO_DEP_PACKAGE_NAME and GO_DEP_LIB_PATH values - /usr/lib/go-1.27\nrather than /usr/lib/go - which the single Fill debian/* step cannot\nexpress today. It is also an interim release, and an unmaintained\ninterim target is exactly how plucky came to sit a year stale.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\n\n---------\n\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\nCo-authored-by: Claude Opus 5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T11:02:36-05:00",
+          "tree_id": "6250cc99d244f58cc94f4d18bac330f404151b98",
+          "url": "https://github.com/buildpacks/pack/commit/c28af527510195d78a6cc157a690c3de688390e0"
+        },
+        "date": 1797005244341,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 242193739069,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
