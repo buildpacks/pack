@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1796996676583,
+  "lastUpdate": 1797003840299,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -16036,6 +16036,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 189759952706,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "bustamantejj@gmail.com",
+            "name": "Juan Bustamante",
+            "username": "jjbustamante"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "8458b91a08364e176ec2cd0a8bb06bbe055733c6",
+          "message": "fix(delivery): unzip the Windows archive with Expand-Archive (#2785)\n\nChocolatey delivery failed on v0.41.0 at \"Download and unzip Pack\n(Windows)\":\n\n    apt-get: command not found\n    unzip: command not found\n    Process completed with exit code 127\n\nThe job runs on windows-latest, so the apt-get line was never going to\nwork; it survived because an AND-list failure does not trip `set -e`,\nand `unzip` happened to be on the runner's Git bash PATH. The\nwindows-latest image no longer ships unzip, so the next line now fails\nhard and the package is never pushed.\n\nUse PowerShell's Expand-Archive, which is always present on the Windows\nrunners, and drop the apt-get call entirely. tools_path loses its\ntrailing slash so the archive path is not built with a doubled\nseparator.\n\nEvery release through v0.40.11 delivered to Chocolatey; v0.41.0 is the\nfirst miss, so this needs a workflow_dispatch run against v0.41.0 once\nmerged to publish the package that release should have produced.\n\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\nCo-authored-by: Claude Opus 5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-11T10:38:39-05:00",
+          "tree_id": "7971d4618a49881402ff6dfcc0724f2dc04c7da6",
+          "url": "https://github.com/buildpacks/pack/commit/8458b91a08364e176ec2cd0a8bb06bbe055733c6"
+        },
+        "date": 1797003838749,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 272835820296,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
