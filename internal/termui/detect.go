@@ -2,6 +2,7 @@ package termui
 
 import (
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/rivo/tview"
@@ -15,16 +16,16 @@ type Detect struct {
 
 	textView       *tview.TextView
 	buildpackRegex *regexp.Regexp
-	buildpackChan  chan dist.ModuleInfo
+	buildpacks     []dist.ModuleInfo
+	extensions     []dist.ModuleInfo
 	doneChan       chan bool
 }
 
-func NewDetect(app app, buildpackChan chan dist.ModuleInfo, bldr buildr) *Detect {
+func NewDetect(app app, bldr buildr) *Detect {
 	d := &Detect{
 		app:            app,
 		textView:       detectStatusTV(),
 		buildpackRegex: regexp.MustCompile(`^(\S+)\s+([\d\.]+)$`),
-		buildpackChan:  buildpackChan,
 		doneChan:       make(chan bool, 1),
 		bldr:           bldr,
 	}
@@ -36,9 +37,18 @@ func NewDetect(app app, buildpackChan chan dist.ModuleInfo, bldr buildr) *Detect
 }
 
 func (d *Detect) Handle(txt string) {
+	fields := strings.Fields(txt)
+	if len(fields) == 2 {
+		for _, ext := range d.bldr.Extensions() {
+			if ext.ID == fields[0] && ext.Version == fields[1] {
+				d.extensions = append(d.extensions, ext)
+				return
+			}
+		}
+	}
 	m := d.buildpackRegex.FindStringSubmatch(txt)
 	if len(m) == 3 {
-		d.buildpackChan <- d.find(m[1], m[2])
+		d.buildpacks = append(d.buildpacks, d.find(m[1], m[2]))
 	}
 }
 

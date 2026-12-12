@@ -12,6 +12,7 @@ import (
 type Dashboard struct {
 	app           app
 	buildpackInfo []dist.ModuleInfo
+	extensions    []dist.ModuleInfo
 	appTree       *tview.TreeView
 	builderTree   *tview.TreeView
 	planList      *tview.List
@@ -23,8 +24,8 @@ type Dashboard struct {
 	logs string
 }
 
-func NewDashboard(app app, appName string, bldr buildr, runImageName string, buildpackInfo []dist.ModuleInfo, logs []string) *Dashboard {
-	d := &Dashboard{}
+func NewDashboard(app app, appName string, bldr buildr, runImageName string, buildpackInfo, extensions []dist.ModuleInfo, logs []string) *Dashboard {
+	d := &Dashboard{extensions: extensions}
 
 	appTree, builderTree := initTrees(appName, bldr, runImageName)
 
@@ -106,6 +107,7 @@ func (d *Dashboard) SetNodes(nodes map[string]*tview.TreeNode) {
 			},
 		)
 	}
+	d.addExtensions(d.planList)
 	d.planList.SetCurrentItem(idx)
 	d.app.Draw()
 }
@@ -155,6 +157,8 @@ func (d *Dashboard) initDashboard(buildpackInfos []dist.ModuleInfo) (*tview.List
 		)
 	}
 
+	d.addExtensions(planList)
+
 	logsView := tview.NewTextView()
 	logsView.SetDynamicColors(true).
 		SetTextAlign(tview.AlignLeft).
@@ -163,6 +167,12 @@ func (d *Dashboard) initDashboard(buildpackInfos []dist.ModuleInfo) (*tview.List
 		SetBackgroundColor(backgroundColor)
 
 	return planList, logsView
+}
+
+func (d *Dashboard) addExtensions(list *tview.List) {
+	for _, ext := range d.extensions {
+		list.AddItem(ext.FullName()+" (extension)", info(ext), 0, nil)
+	}
 }
 
 func initTrees(appName string, bldr buildr, runImageName string) (*tview.TreeView, *tview.TreeView) {
