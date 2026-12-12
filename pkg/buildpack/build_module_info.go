@@ -48,21 +48,30 @@ func parseBuildpackName(names string) (ModuleInfos, error) {
 	var buildModuleInfos []dist.ModuleInfo
 	ids := strings.Split(names, ",")
 	for _, id := range ids {
-		if strings.Count(id, "@") != 1 {
-			return nil, errors.Errorf("invalid format %s; please use '<buildpack-id>@<buildpack-version>' to add buildpacks to be flattened", id)
-		}
-		bpFullName := strings.Split(id, "@")
-		idFromName := strings.TrimSpace(bpFullName[0])
-		versionFromName := strings.TrimSpace(bpFullName[1])
-		if idFromName == "" || versionFromName == "" {
-			return nil, errors.Errorf("invalid format %s; '<buildpack-id>' and '<buildpack-version>' must be specified", id)
-		}
+		switch strings.Count(id, "@") {
+		case 0:
+			idFromName := strings.TrimSpace(id)
+			if idFromName == "" {
+				return nil, errors.Errorf("invalid format %s; '<buildpack-id>' must be specified", id)
+			}
+			buildModuleInfos = append(buildModuleInfos, dist.ModuleInfo{
+				ID: idFromName,
+			})
+		case 1:
+			bpFullName := strings.Split(id, "@")
+			idFromName := strings.TrimSpace(bpFullName[0])
+			versionFromName := strings.TrimSpace(bpFullName[1])
+			if idFromName == "" || versionFromName == "" {
+				return nil, errors.Errorf("invalid format %s; '<buildpack-id>' and '<buildpack-version>' must be specified", id)
+			}
 
-		bpID := dist.ModuleInfo{
-			ID:      idFromName,
-			Version: versionFromName,
+			buildModuleInfos = append(buildModuleInfos, dist.ModuleInfo{
+				ID:      idFromName,
+				Version: versionFromName,
+			})
+		default:
+			return nil, errors.Errorf("invalid format %s; please use '<buildpack-id>' or '<buildpack-id>@<buildpack-version>' to add buildpacks to be flattened", id)
 		}
-		buildModuleInfos = append(buildModuleInfos, bpID)
 	}
 	return &buildModuleInfosImpl{modules: buildModuleInfos}, nil
 }
