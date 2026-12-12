@@ -31,6 +31,28 @@ func TestBuildpack(t *testing.T) {
 	spec.Run(t, "buildpack", testBuildpack, spec.Parallel(), spec.Report(report.Terminal{}))
 }
 
+func TestRootBlobWithNestedDescriptor(t *testing.T) {
+	for _, test := range []struct {
+		descriptor string
+		fromBlob   func(buildpack.Blob, archive.TarWriterFactory, buildpack.Logger) (buildpack.BuildModule, error)
+	}{
+		{"buildpack.toml", buildpack.FromBuildpackRootBlob},
+		{"extension.toml", buildpack.FromExtensionRootBlob},
+	} {
+		t.Run(test.descriptor, func(t *testing.T) {
+			blob := &readerBlob{
+				openFn: func() io.ReadCloser {
+					return archive.CreateSingleFileTarReader("repo-main/"+test.descriptor, "")
+				},
+			}
+
+			_, err := test.fromBlob(blob, archive.DefaultTarWriterFactory(), nil)
+			h.AssertError(t, err, fmt.Sprintf("expected '%s' at the archive root", test.descriptor))
+			h.AssertTrue(t, archive.IsEntryNotExist(err))
+		})
+	}
+}
+
 func testBuildpack(t *testing.T, when spec.G, it spec.S) {
 	var writeBlobToFile = func(bp buildpack.BuildModule) string {
 		t.Helper()
