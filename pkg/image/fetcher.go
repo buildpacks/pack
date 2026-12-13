@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 	"strings"
 
 	"github.com/buildpacks/imgutil/layout"
@@ -322,12 +323,17 @@ func (f *Fetcher) pullImage(ctx context.Context, imageID string, target *dist.Ta
 	writer := logging.GetWriterForLevel(f.logger, logging.InfoLevel)
 	termFd, isTerm := term.IsTerminal(writer)
 
-	err = jsonmessage.DisplayJSONMessagesStream(pullResult, &colorizedWriter{writer}, termFd, isTerm, nil)
-	if err != nil {
+	if err := displayPullProgress(pullResult, writer, termFd, isTerm); err != nil {
 		return err
 	}
 
 	return pullResult.Close()
+}
+
+func displayPullProgress(in io.Reader, out io.Writer, termFd uintptr, isTerminal bool) error {
+	// CI log collectors may capture a pseudo-terminal without rendering cursor movement.
+	interactive := isTerminal && !strings.EqualFold(os.Getenv("CI"), "true")
+	return jsonmessage.DisplayJSONMessagesStream(in, &colorizedWriter{out}, termFd, interactive, nil)
 }
 
 func (f *Fetcher) registryAuth(ref string) (string, error) {
