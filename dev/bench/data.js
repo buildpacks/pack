@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797005245977,
+  "lastUpdate": 1797512262041,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -16096,6 +16096,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 242193739069,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "49699333+dependabot[bot]@users.noreply.github.com",
+            "name": "dependabot[bot]",
+            "username": "dependabot[bot]"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "ff02d8c685411ee0b405bb3314ddd5a93b1c5a29",
+          "message": "build(deps): bump the go-dependencies group with 5 updates (#2790)\n\nBumps the go-dependencies group with 5 updates:\n\n| Package | From | To |\n| --- | --- | --- |\n| [github.com/docker/cli](https://github.com/docker/cli) | `29.10.1+incompatible` | `29.10.2+incompatible` |\n| [github.com/moby/moby/api](https://github.com/moby/moby) | `1.57.0` | `1.57.1` |\n| [github.com/moby/moby/client](https://github.com/moby/moby) | `0.6.3` | `0.6.4` |\n| [github.com/onsi/gomega](https://github.com/onsi/gomega) | `1.44.0` | `1.45.0` |\n| [golang.org/x/mod](https://github.com/golang/mod) | `0.43.0` | `0.44.0` |\n\n\nUpdates `github.com/docker/cli` from 29.10.1+incompatible to 29.10.2+incompatible\n- [Commits](https://github.com/docker/cli/compare/v29.10.1...v29.10.2)\n\nUpdates `github.com/moby/moby/api` from 1.57.0 to 1.57.1\n- [Release notes](https://github.com/moby/moby/releases)\n- [Commits](https://github.com/moby/moby/compare/api/v1.57.0...api/v1.57.1)\n\nUpdates `github.com/moby/moby/client` from 0.6.3 to 0.6.4\n- [Release notes](https://github.com/moby/moby/releases)\n- [Changelog](https://github.com/moby/moby/blob/v0.6.4/CHANGELOG.md)\n- [Commits](https://github.com/moby/moby/compare/v0.6.3...v0.6.4)\n\nUpdates `github.com/onsi/gomega` from 1.44.0 to 1.45.0\n- [Release notes](https://github.com/onsi/gomega/releases)\n- [Changelog](https://github.com/onsi/gomega/blob/master/CHANGELOG.md)\n- [Commits](https://github.com/onsi/gomega/compare/v1.44.0...v1.45.0)\n\nUpdates `golang.org/x/mod` from 0.43.0 to 0.44.0\n- [Commits](https://github.com/golang/mod/compare/v0.43.0...v0.44.0)\n\n---\nupdated-dependencies:\n- dependency-name: github.com/docker/cli\n  dependency-version: 29.10.2+incompatible\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: go-dependencies\n- dependency-name: github.com/moby/moby/api\n  dependency-version: 1.57.1\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: go-dependencies\n- dependency-name: github.com/moby/moby/client\n  dependency-version: 0.6.4\n  dependency-type: direct:production\n  update-type: version-update:semver-patch\n  dependency-group: go-dependencies\n- dependency-name: github.com/onsi/gomega\n  dependency-version: 1.45.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: go-dependencies\n- dependency-name: golang.org/x/mod\n  dependency-version: 0.44.0\n  dependency-type: direct:production\n  update-type: version-update:semver-minor\n  dependency-group: go-dependencies\n...\n\nSigned-off-by: dependabot[bot] <support@github.com>\nCo-authored-by: dependabot[bot] <49699333+dependabot[bot]@users.noreply.github.com>",
+          "timestamp": "2026-12-17T07:52:49-05:00",
+          "tree_id": "87053e9848b22b668280dcdbffa486589603c6f3",
+          "url": "https://github.com/buildpacks/pack/commit/ff02d8c685411ee0b405bb3314ddd5a93b1c5a29"
+        },
+        "date": 1797512260674,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 200507720925,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
