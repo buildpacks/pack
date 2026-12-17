@@ -119,6 +119,9 @@ func readDescriptor(kind string, descriptor interface{}, blob Blob) (undecodedKe
 	descriptorFile := kind + ".toml"
 
 	_, buf, err := archive.ReadTarEntry(rc, descriptorFile)
+	if archive.IsEntryNotExist(err) {
+		return undecodedKeys, errors.Wrapf(err, "expected '%s' at the archive root (omit the enclosing directory when creating the archive)", descriptorFile)
+	}
 	if err != nil {
 		return undecodedKeys, errors.Wrapf(err, "reading %s", descriptorFile)
 	}
