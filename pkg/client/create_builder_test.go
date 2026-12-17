@@ -1367,6 +1367,17 @@ func testCreateBuilder(t *testing.T, when spec.G, it spec.S) {
 					layers := fakeLayerImage.AddedLayersOrder()
 					h.AssertEq(t, len(layers), 3)
 				})
+
+				it("creates 1 layer for buildpacks [1,2,3] and 1 layer for [4,5,6] and 1 layer for [7] when versions are omitted", func() {
+					prepareFetcherWithRunImages()
+					opts.Flatten, err = buildpack.ParseFlattenBuildModules([]string{"flatten/bp-1,flatten/bp-2,flatten/bp-3", "flatten/bp-4,flatten/bp-6,flatten/bp-5"})
+					h.AssertNil(t, err)
+
+					successfullyCreateFlattenBuilder()
+
+					layers := fakeLayerImage.AddedLayersOrder()
+					h.AssertEq(t, len(layers), 3)
+				})
 			})
 		})
 

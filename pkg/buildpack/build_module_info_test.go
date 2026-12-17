@@ -20,9 +20,9 @@ func TestBuildModuleInfo(t *testing.T) {
 
 func testBuildModuleInfo(t *testing.T, when spec.G, it spec.S) {
 	when("#ParseFlattenBuildModules", func() {
-		when("buildpacksID have format <buildpack>@<version>", func() {
+		when("buildpacksID have format <buildpack>[@<version>]", func() {
 			var buildModules []string
-			when("one buildpackID is provided", func() {
+			when("one buildpackID with version is provided", func() {
 				it.Before(func() {
 					buildModules = []string{"some-buildpack@version-1"}
 				})
@@ -37,7 +37,7 @@ func testBuildModuleInfo(t *testing.T, when spec.G, it spec.S) {
 				})
 			})
 
-			when("more than one buildpackID is provided", func() {
+			when("more than one buildpackID with version is provided", func() {
 				it.Before(func() {
 					buildModules = []string{"some-buildpack@version-1, another-buildpack@version-2"}
 				})
@@ -54,14 +54,52 @@ func testBuildModuleInfo(t *testing.T, when spec.G, it spec.S) {
 					h.AssertEq(t, flattenModuleInfos.FlattenModules()[0].BuildModule()[1].Version, "version-2")
 				})
 			})
+
+			when("version is omitted for one buildpackID", func() {
+				it.Before(func() {
+					buildModules = []string{"some-buildpack"}
+				})
+
+				it("parses successfully with empty version", func() {
+					flattenModuleInfos, err := buildpack.ParseFlattenBuildModules(buildModules)
+					h.AssertNil(t, err)
+					h.AssertNotNil(t, flattenModuleInfos)
+					h.AssertEq(t, len(flattenModuleInfos.FlattenModules()), 1)
+					h.AssertEq(t, len(flattenModuleInfos.FlattenModules()[0].BuildModule()), 1)
+					h.AssertEq(t, flattenModuleInfos.FlattenModules()[0].BuildModule()[0].ID, "some-buildpack")
+					h.AssertEq(t, flattenModuleInfos.FlattenModules()[0].BuildModule()[0].Version, "")
+				})
+			})
+
+			when("multiple versionless or mixed buildpackIDs are provided", func() {
+				it.Before(func() {
+					buildModules = []string{"some-buildpack, another-buildpack@version-2"}
+				})
+
+				it("parses all buildpackIDs", func() {
+					flattenModuleInfos, err := buildpack.ParseFlattenBuildModules(buildModules)
+					h.AssertNil(t, err)
+					h.AssertNotNil(t, flattenModuleInfos)
+					h.AssertEq(t, len(flattenModuleInfos.FlattenModules()), 1)
+					h.AssertEq(t, len(flattenModuleInfos.FlattenModules()[0].BuildModule()), 2)
+					h.AssertEq(t, flattenModuleInfos.FlattenModules()[0].BuildModule()[0].ID, "some-buildpack")
+					h.AssertEq(t, flattenModuleInfos.FlattenModules()[0].BuildModule()[0].Version, "")
+					h.AssertEq(t, flattenModuleInfos.FlattenModules()[0].BuildModule()[1].ID, "another-buildpack")
+					h.AssertEq(t, flattenModuleInfos.FlattenModules()[0].BuildModule()[1].Version, "version-2")
+				})
+			})
 		})
 
-		when("buildpacksID don't have format <buildpack>@<version>", func() {
-			when("@<version> is missing", func() {
+		when("buildpacksID have invalid format", func() {
+			when("<buildpack> is empty", func() {
 				it("errors with a descriptive message", func() {
-					_, err := buildpack.ParseFlattenBuildModules([]string{"some-buildpack"})
+					_, err := buildpack.ParseFlattenBuildModules([]string{""})
 					h.AssertNotNil(t, err)
-					h.AssertError(t, err, fmt.Sprintf("invalid format %s; please use '<buildpack-id>@<buildpack-version>' to add buildpacks to be flattened", "some-buildpack"))
+					h.AssertError(t, err, "invalid format ; '<buildpack-id>' must be specified")
+
+					_, err = buildpack.ParseFlattenBuildModules([]string{"some-buildpack,"})
+					h.AssertNotNil(t, err)
+					h.AssertError(t, err, "invalid format ; '<buildpack-id>' must be specified")
 				})
 			})
 
@@ -85,7 +123,7 @@ func testBuildModuleInfo(t *testing.T, when spec.G, it spec.S) {
 				it("errors with a descriptive message", func() {
 					_, err := buildpack.ParseFlattenBuildModules([]string{"some-buildpack@@version-1"})
 					h.AssertNotNil(t, err)
-					h.AssertError(t, err, fmt.Sprintf("invalid format %s; please use '<buildpack-id>@<buildpack-version>' to add buildpacks to be flattened", "some-buildpack@@version-1"))
+					h.AssertError(t, err, fmt.Sprintf("invalid format %s; please use '<buildpack-id>' or '<buildpack-id>@<buildpack-version>' to add buildpacks to be flattened", "some-buildpack@@version-1"))
 				})
 			})
 		})

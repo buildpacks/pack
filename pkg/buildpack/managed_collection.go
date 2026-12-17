@@ -139,12 +139,18 @@ func (ff *managedCollectionV2) AddModules(main BuildModule, deps ...BuildModule)
 func (ff *managedCollectionV2) flattenedLayerFor(module BuildModule) int {
 	// flattenGroups is a two-dimensional array, where each row represents
 	// a group of module infos that must be flattened together in the same layer.
+	moduleInfo := module.Descriptor().Info()
+	idMatch := -1
 	for i, flattenGroup := range ff.flattenGroups() {
 		for _, buildModuleInfo := range flattenGroup.BuildModule() {
-			if buildModuleInfo.FullName() == module.Descriptor().Info().FullName() {
+			if buildModuleInfo.Version == "" {
+				if idMatch == -1 && buildModuleInfo.ID == moduleInfo.ID {
+					idMatch = i
+				}
+			} else if buildModuleInfo.Match(moduleInfo) {
 				return i
 			}
 		}
 	}
-	return -1
+	return idMatch
 }
