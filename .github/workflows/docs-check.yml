@@ -1,12 +1,13 @@
 name: "Check Documentation Section"
-# NOTE: This workflow is privileged, and shouldn't be used to checkout the repo or run any of the PR code
-# See more in: https://securitylab.github.com/research/github-actions-preventing-pwn-requests
+# Runs on pull_request, not pull_request_target, which GitHub blocks by default on public
+# repositories as of 2026-12-02. It only reads the PR body and labels from the event, so it
+# needs no token. Fork PRs get a read-only token here, so the result is reported through the
+# failing check and its job summary instead of a PR comment.
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, edited, reopened, synchronize, labeled, unlabeled]
 
-permissions:
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: docs-check-${{ github.event.pull_request.number }}
@@ -24,17 +25,16 @@ jobs:
             // Settings
             const DOCS_REPO = `${context.repo.owner}/docs`;
             const SKIP_LABEL = 'type/chore';
-            const MARKER = '<!-- docs-check -->';
 
-            const { data: pr } = await github.rest.pulls.get({
-              ...context.repo,
-              pull_number: context.payload.pull_request.number,
-            });
+            const pr = context.payload.pull_request;
 
             // The labeler also adds type/chore to feature PRs that touch acceptance tests or go.mod,
             // so only skip PRs where it's the only type label.
             const types = pr.labels.map(l => l.name).filter(name => name.startsWith('type/'));
-            const skip = types.length === 1 && types[0] === SKIP_LABEL;
+            if (types.length === 1 && types[0] === SKIP_LABEL) {
+              core.info(`Skipped: the only type label is ${SKIP_LABEL}.`);
+              return;
+            }
 
             const body = (pr.body || '').replace(/\r\n/g, '\n').replace(/<!--[\s\S]*?-->/g, '');
             const section = body.split(/^##[ \t]+Documentation[ \t]*$/m)[1]?.split(/^## /m)[0];
@@ -51,27 +51,13 @@ jobs:
                 return `Link the docs issue or PR as \`${DOCS_REPO}#123\`. A bare \`#123\` links to an issue in this repo.`;
               return '';
             };
-            const problem = skip ? '' : findProblem();
+            const problem = findProblem();
+            if (!problem) return;
 
-            const comments = await github.paginate(github.rest.issues.listComments, {
-              ...context.repo,
-              issue_number: pr.number,
-            });
-            const old = comments.find(c => c.user.type === 'Bot' && c.body.includes(MARKER));
-
-            if (problem) {
-              const text = [
-                MARKER,
-                `**Documentation check:** ${problem}`,
-                '',
-                'If you tick **Yes** and leave the number blank, a docs issue is opened for you when this PR is merged.',
-              ].join('\n');
-              if (old) {
-                await github.rest.issues.updateComment({ ...context.repo, comment_id: old.id, body: text });
-              } else {
-                await github.rest.issues.createComment({ ...context.repo, issue_number: pr.number, body: text });
-              }
-              core.setFailed(problem);
-            } else if (old) {
-              await github.rest.issues.deleteComment({ ...context.repo, comment_id: old.id });
-            }
+            const tip = 'If you tick **Yes** and leave the number blank, a docs issue is opened for you when this PR is merged.';
+            await core.summary
+              .addRaw(`**Documentation check:** ${problem}`, true)
+              .addEOL()
+              .addRaw(tip, true)
+              .write();
+            core.setFailed(`Documentation check: ${problem} ${tip}`.replace(/\*\*|`/g, ''));
