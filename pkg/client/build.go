@@ -1263,8 +1263,13 @@ func (c *Client) processBuildpacks(ctx context.Context, builderBPs []dist.Module
 				newOrder := dist.Order{}
 				groupToAdd := order[0].Group
 				for _, bOrderEntry := range builderOrder {
-					newEntry := dist.OrderEntry{Group: append(groupToAdd, bOrderEntry.Group...)}
-					newOrder = append(newOrder, newEntry)
+					// Give every entry its own backing array. Appending to groupToAdd
+					// directly lets each iteration reuse its spare capacity, so the
+					// previous entry's builder buildpacks get overwritten.
+					group := make([]dist.ModuleRef, 0, len(groupToAdd)+len(bOrderEntry.Group))
+					group = append(group, groupToAdd...)
+					group = append(group, bOrderEntry.Group...)
+					newOrder = append(newOrder, dist.OrderEntry{Group: group})
 				}
 
 				order = newOrder
