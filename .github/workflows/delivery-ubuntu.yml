@@ -32,6 +32,19 @@ jobs:
             with:
               ref: ${{ github.event.inputs.tag_name || github.ref }}
 
+          - name: Checkout delivery tooling
+            uses: actions/checkout@v4
+            with:
+              ref: ${{ github.ref }}
+              path: .delivery-tooling
+              sparse-checkout: .github/workflows/delivery
+
+          - name: Use the delivery tooling from ${{ github.ref_name }}
+            run: |
+                rm -rf .github/workflows/delivery
+                mv .delivery-tooling/.github/workflows/delivery .github/workflows/delivery
+                rm -rf .delivery-tooling
+
           - name: Metadata
             id: metadata
             run: |
