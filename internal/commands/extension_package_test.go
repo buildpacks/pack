@@ -219,7 +219,7 @@ func testExtensionPackageCommand(t *testing.T, when spec.G, it spec.S) {
 
 					it("creates a multi-platform extension package", func() {
 						cmd := packageExtensionCommand(withExtensionPackager(fakeExtensionPackager))
-						cmd.SetArgs([]string{"some-name", "-p", "some-path", "--target", "linux/amd64", "--target", "windows/amd64", "--format", "image", "--publish"})
+						cmd.SetArgs([]string{"some-name", "-p", "some-path", "--targets", "linux/amd64", "--target", "windows/amd64", "--format", "image", "--publish"})
 						h.AssertNil(t, cmd.Execute())
 						h.AssertEq(t, fakeExtensionPackager.CreateCalledWithOptions.Targets, targets)
 					})
