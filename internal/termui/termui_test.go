@@ -47,6 +47,11 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 					{ID: "some/buildpack-1", Version: "0.0.1", Homepage: "https://some/buildpack-1"},
 					{ID: "some/buildpack-2", Version: "0.0.2", Homepage: "https://some/buildpack-2"},
 				},
+				[]dist.ModuleInfo{
+					{ID: "some/extension", Version: "1.2.0-rc.1", Description: "Installs build tools"},
+					{ID: "some/base", Version: "2.0.0"},
+					{ID: "some/unused", Version: "1.0.0"},
+				},
 				builder.LifecycleDescriptor{Info: builder.LifecycleInfo{
 					Version: builder.VersionMustParse("0.0.1"),
 				}},
@@ -58,13 +63,12 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 			)
 
 			s = &Termui{
-				appName:       "some/app-name",
-				bldr:          fakeBuilder,
-				runImageName:  "some/run-image-name",
-				app:           fakeApp,
-				buildpackChan: make(chan dist.ModuleInfo, 10),
-				textChan:      make(chan string, 10),
-				nodes:         map[string]*tview.TreeNode{},
+				appName:      "some/app-name",
+				bldr:         fakeBuilder,
+				runImageName: "some/run-image-name",
+				app:          fakeApp,
+				textChan:     make(chan string, 10),
+				nodes:        map[string]*tview.TreeNode{},
 			}
 		)
 
@@ -88,7 +92,9 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 			return strings.Contains(detectPage.textView.GetText(true), "Detecting")
 		}, eventuallyInterval, eventuallyDuration)
 
-		fakeDockerStdWriter.WriteStdoutln(`1 of 2 buildpacks participating`)
+		fakeDockerStdWriter.WriteStdoutln(`3 of 5 buildpacks participating`)
+		fakeDockerStdWriter.WriteStdoutln(`some/extension    1.2.0-rc.1`)
+		fakeDockerStdWriter.WriteStdoutln(`some/base         2.0.0`)
 		fakeDockerStdWriter.WriteStdoutln(`some/buildpack-1 0.0.1`)
 
 		// move to next screen
@@ -105,7 +111,12 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 
 		dashboardPage, ok := s.currentPage.(*Dashboard)
 		assert.TrueWithMessage(ok, fmt.Sprintf("expected %T to be assignable to type `*screen.Dashboard`", s.currentPage))
-		assert.Equal(dashboardPage.planList.GetItemCount(), 1)
+		assert.Equal(dashboardPage.planList.GetItemCount(), 3)
+		extName, extDescription := dashboardPage.planList.GetItemText(1)
+		assert.Equal(extName, "some/extension@1.2.0-rc.1 (extension)")
+		assert.Equal(extDescription, "Installs build tools")
+		baseName, _ := dashboardPage.planList.GetItemText(2)
+		assert.Equal(baseName, "some/base@2.0.0 (extension)")
 		buildpackName, buildpackDescription := dashboardPage.planList.GetItemText(0)
 		assert.Equal(buildpackName, "some/buildpack-1@0.0.1")
 		assert.Equal(buildpackDescription, "https://some/buildpack-1")
@@ -127,6 +138,9 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 		h.AssertNil(t, err)
 		h.AssertNil(t, s.ReadLayers(f))
 
+		assert.Equal(dashboardPage.planList.GetItemCount(), 3)
+		name, _ := dashboardPage.planList.GetItemText(1)
+		assert.Equal(name, extName)
 		bpChildren1 := dashboardPage.nodes["layers/some_buildpack-1"].GetChildren()
 		h.AssertEq(t, len(bpChildren1), 1)
 		h.AssertEq(t, bpChildren1[0].GetText(), "some-file-1.txt")
@@ -164,6 +178,7 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 					{ID: "some/buildpack-1", Version: "0.0.1", Homepage: "https://some/buildpack-1"},
 					{ID: "some/buildpack-2", Version: "0.0.2", Homepage: "https://some/buildpack-2"},
 				},
+				nil,
 				builder.LifecycleDescriptor{Info: builder.LifecycleInfo{
 					Version: builder.VersionMustParse("0.0.1"),
 				}},
@@ -175,12 +190,11 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 			)
 
 			s = &Termui{
-				appName:       "some/app-name",
-				bldr:          fakeBuilder,
-				runImageName:  "some/run-image-name",
-				app:           fakeApp,
-				buildpackChan: make(chan dist.ModuleInfo, 10),
-				textChan:      make(chan string, 10),
+				appName:      "some/app-name",
+				bldr:         fakeBuilder,
+				runImageName: "some/run-image-name",
+				app:          fakeApp,
+				textChan:     make(chan string, 10),
 			}
 		)
 
