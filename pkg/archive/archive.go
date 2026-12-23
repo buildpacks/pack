@@ -174,9 +174,10 @@ func WriteDirToTar(tw TarWriter, srcDir, basePath string, uid, gid int, mode int
 	return filepath.Walk(srcDir, func(file string, fi os.FileInfo, err error) error {
 		var relPath string
 		if fileFilter != nil {
-			relPath, err = filepath.Rel(srcDir, file)
-			if err != nil {
-				return err
+			var relErr error
+			relPath, relErr = filepath.Rel(srcDir, file)
+			if relErr != nil {
+				return relErr
 			}
 			if !fileFilter(relPath) {
 				return nil
