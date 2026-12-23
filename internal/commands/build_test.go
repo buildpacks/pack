@@ -55,6 +55,12 @@ func testBuildCommand(t *testing.T, when spec.G, it spec.S) {
 	})
 
 	when("#BuildCommand", func() {
+		it("explains how extensions use the run image", func() {
+			usage := command.Flags().Lookup("run-image").Usage
+			h.AssertContains(t, usage, "passed to extensions")
+			h.AssertContains(t, usage, "Extensions may replace it")
+		})
+
 		when("no builder is specified", func() {
 			it("returns a soft error", func() {
 				mockClient.EXPECT().
