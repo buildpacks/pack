@@ -1,5 +1,5 @@
 window.BENCHMARK_DATA = {
-  "lastUpdate": 1797974124537,
+  "lastUpdate": 1798039493458,
   "repoUrl": "https://github.com/buildpacks/pack",
   "entries": {
     "Go Benchmark": [
@@ -16156,6 +16156,36 @@ window.BENCHMARK_DATA = {
           {
             "name": "BenchmarkBuild/with_Additional_Buildpack",
             "value": 181420687150,
+            "unit": "ns/op",
+            "extra": "1 times\n4 procs"
+          }
+        ]
+      },
+      {
+        "commit": {
+          "author": {
+            "email": "bustamantejj@gmail.com",
+            "name": "Juan Bustamante",
+            "username": "jjbustamante"
+          },
+          "committer": {
+            "email": "noreply@github.com",
+            "name": "GitHub",
+            "username": "web-flow"
+          },
+          "distinct": true,
+          "id": "de7494632b8193e29f23e00fe1ff43d253aa8061",
+          "message": "fix(delivery): build the PPA package against the Go the go directive requires (#2791)\n\n* fix(delivery): build the PPA package against the Go the go directive requires\n\nThe 0.41.0 Launchpad builds all failed with\n\n    go: go: could not create module cache: mkdir /sbuild-nonexistent: permission denied\n\nwhich names the wrong culprit. sbuild runs with an unwritable HOME and no\nnetwork, so when go.mod asked for go 1.27.5 and the builder only had the\n1.27.4 that longsleep/golang-backports had published at the time, go tried to\ndownload the newer toolchain and failed creating the module cache it would\nhave landed in. 1.27.5 reached that PPA hours later, so the release missed it\nby timing alone.\n\nBuild-Depends now carries the go directive as a floor on the versioned\ngolang-<minor>-go package, derived from go.mod, so Launchpad holds the build\nin \"Dependency wait\" and retries once the toolchain is published instead of\nbuilding against an older one. The metapackage stays unversioned: longsleep\nversions sort below their own series (2:1.27~0longsleep1 < 2:1.27), so a\nconstraint there would wait forever.\n\nGOTOOLCHAIN=local stops the download attempt outright, turning any future\nmismatch into \"go.mod requires go >= X (running go Y)\".\n\nAlso:\n- Pin the checkout to the requested tag. On a release event GITHUB_SHA already\n  points at the tag, but a manual re-run took the tip of the selected branch,\n  which would publish that branch under the requested version number.\n- Make the Debian revision an input, so a version already uploaded to the PPA\n  can be re-published (Launchpad refuses to take the same version twice).\n- Drop armhf: longsleep publishes Go for amd64 and arm64 only, so armhf has sat\n  in \"Dependency wait\" and is still serving 0.40.1 from March.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\n\n* fix(delivery): take the PPA tooling from the workflow ref, not the tag\n\nChecking out the release tag also pulled the debian/* templates and the\ndelivery scripts from that tag, so re-running the workflow for an already\npublished release used that release's tooling: the hardcoded 0ubuntu1 in\nits changelog ignored the revision input and the upload was rejected as a\nduplicate version.\n\nKeep the source at the tag and overlay .github/workflows/delivery from the\nref the workflow itself runs on. On a release event both are the same tag,\nso only the manual dispatch changes.\n\nCo-Authored-By: Claude Opus 5 <noreply@anthropic.com>\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\n\n---------\n\nSigned-off-by: Juan Bustamante <bustamantejj@gmail.com>\nCo-authored-by: Claude Opus 5 <noreply@anthropic.com>",
+          "timestamp": "2026-12-23T10:20:57-05:00",
+          "tree_id": "f365f4c21a1fa0f5f00caa933fa57b1ebb3d8c27",
+          "url": "https://github.com/buildpacks/pack/commit/de7494632b8193e29f23e00fe1ff43d253aa8061"
+        },
+        "date": 1798039492209,
+        "tool": "go",
+        "benches": [
+          {
+            "name": "BenchmarkBuild/with_Additional_Buildpack",
+            "value": 192285537111,
             "unit": "ns/op",
             "extra": "1 times\n4 procs"
           }
