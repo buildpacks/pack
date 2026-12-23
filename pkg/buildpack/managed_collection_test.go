@@ -233,6 +233,53 @@ func testModuleManager(t *testing.T, when spec.G, it spec.S) {
 					})
 				})
 			})
+
+			when("flattened build modules omit version", func() {
+				var bp1v2 buildpack.BuildModule
+
+				it.Before(func() {
+					bp1v2, err = ifakes.NewFakeBuildpack(dist.BuildpackDescriptor{
+						WithAPI: api.MustParse("0.2"),
+						WithInfo: dist.ModuleInfo{
+							ID:      "buildpack-1-id",
+							Version: "buildpack-1-version-2",
+						},
+					}, 0644)
+					h.AssertNil(t, err)
+				})
+
+				it("flattens all versions of the matching buildpack ID", func() {
+					flattenBuildModules, err = buildpack.ParseFlattenBuildModules([]string{"buildpack-1-id"})
+					h.AssertNil(t, err)
+
+					moduleManager = buildpack.NewManagedCollectionV2(flattenBuildModules)
+					moduleManager.AddModules(compositeBP1, []buildpack.BuildModule{bp1, bp1v2, bp21}...)
+
+					flattened := moduleManager.FlattenedModules()
+					h.AssertEq(t, len(flattened), 1)
+					h.AssertEq(t, len(flattened[0]), 2)
+					h.AssertEq(t, len(moduleManager.ExplodedModules()), 2)
+					h.AssertTrue(t, moduleManager.ShouldFlatten(bp1))
+					h.AssertTrue(t, moduleManager.ShouldFlatten(bp1v2))
+					h.AssertFalse(t, moduleManager.ShouldFlatten(compositeBP1))
+					h.AssertFalse(t, moduleManager.ShouldFlatten(bp21))
+				})
+
+				it("prefers an exact id@version match over a versionless id match", func() {
+					flattenBuildModules, err = buildpack.ParseFlattenBuildModules([]string{"buildpack-1-id", "buildpack-1-id@buildpack-1-version-2"})
+					h.AssertNil(t, err)
+
+					moduleManager = buildpack.NewManagedCollectionV2(flattenBuildModules)
+					moduleManager.AddModules(compositeBP1, []buildpack.BuildModule{bp1, bp1v2}...)
+
+					flattened := moduleManager.FlattenedModules()
+					h.AssertEq(t, len(flattened), 2)
+					h.AssertEq(t, len(flattened[0]), 1)
+					h.AssertEq(t, flattened[0][0].Descriptor().Info().FullName(), bp1.Descriptor().Info().FullName())
+					h.AssertEq(t, len(flattened[1]), 1)
+					h.AssertEq(t, flattened[1][0].Descriptor().Info().FullName(), bp1v2.Descriptor().Info().FullName())
+				})
+			})
 		})
 	})
 

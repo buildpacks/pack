@@ -2004,6 +2004,40 @@ func testBuilder(t *testing.T, when spec.G, it spec.S) {
 				})
 			})
 		})
+
+		when("buildpacks to be flattened omit versions", func() {
+			it.Before(func() {
+				var err error
+				flattenModules, err := buildpack.ParseFlattenBuildModules([]string{"buildpack-1-id,buildpack-2-id"})
+				h.AssertNil(t, err)
+
+				bldr, err = builder.New(builderImage, "some-builder", builder.WithFlattened(flattenModules))
+				h.AssertNil(t, err)
+
+				bldr.AddBuildpacks(bp1v1, deps)
+			})
+
+			when("#FlattenedModules", func() {
+				it("returns one array with all matching buildpack versions", func() {
+					h.AssertEq(t, len(bldr.FlattenedModules(buildpack.KindBuildpack)), 1)
+					h.AssertEq(t, len(bldr.FlattenedModules(buildpack.KindBuildpack)[0]), 3)
+				})
+			})
+
+			when("#AllModules", func() {
+				it("returns each buildpack individually", func() {
+					h.AssertEq(t, len(bldr.AllModules(buildpack.KindBuildpack)), 3)
+				})
+			})
+
+			when("#ShouldFlatten", func() {
+				it("returns true for each matching buildpack", func() {
+					h.AssertTrue(t, bldr.ShouldFlatten(bp1v1))
+					h.AssertTrue(t, bldr.ShouldFlatten(bp2v1))
+					h.AssertTrue(t, bldr.ShouldFlatten(bp1v2))
+				})
+			})
+		})
 	})
 
 	when("labels", func() {

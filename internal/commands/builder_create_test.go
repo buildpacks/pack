@@ -436,14 +436,38 @@ func testCreateCommand(t *testing.T, when spec.G, it spec.S) {
 				h.AssertNil(t, os.WriteFile(builderConfigPath, []byte(validConfig), 0666))
 			})
 
-			when("requested buildpack doesn't have format <buildpack>@<version>", func() {
-				it("errors with a descriptive message", func() {
+			when("version is omitted", func() {
+				it("parses buildpack ID without version", func() {
+					mockClient.EXPECT().CreateBuilder(gomock.Any(), EqCreateBuilderOptionsFlatten([][]dist.ModuleInfo{
+						{{ID: "some-buildpack"}},
+					})).Return(nil)
+
 					command.SetArgs([]string{
 						"some/builder",
 						"--config", builderConfigPath,
 						"--flatten", "some-buildpack",
 					})
-					h.AssertError(t, command.Execute(), fmt.Sprintf("invalid format %s; please use '<buildpack-id>@<buildpack-version>' to add buildpacks to be flattened", "some-buildpack"))
+					h.AssertNil(t, command.Execute())
+				})
+			})
+
+			when("requested buildpack has invalid format", func() {
+				it("errors when multiple @ are used", func() {
+					command.SetArgs([]string{
+						"some/builder",
+						"--config", builderConfigPath,
+						"--flatten", "some-buildpack@@version-1",
+					})
+					h.AssertError(t, command.Execute(), fmt.Sprintf("invalid format %s; please use '<buildpack-id>' or '<buildpack-id>@<buildpack-version>' to add buildpacks to be flattened", "some-buildpack@@version-1"))
+				})
+
+				it("errors when version after @ is missing", func() {
+					command.SetArgs([]string{
+						"some/builder",
+						"--config", builderConfigPath,
+						"--flatten", "some-buildpack@",
+					})
+					h.AssertError(t, command.Execute(), fmt.Sprintf("invalid format %s; '<buildpack-id>' and '<buildpack-version>' must be specified", "some-buildpack@"))
 				})
 			})
 		})
@@ -569,6 +593,27 @@ func EqCreateBuilderOptionsTargets(targets []dist.Target) gomock.Matcher {
 				return false
 			}
 			return reflect.DeepEqual(o.Targets, targets)
+		},
+	}
+}
+
+func EqCreateBuilderOptionsFlatten(modules [][]dist.ModuleInfo) gomock.Matcher {
+	return createbuilderOptionsMatcher{
+		description: fmt.Sprintf("Flatten=%v", modules),
+		equals: func(o client.CreateBuilderOptions) bool {
+			if o.Flatten == nil {
+				return len(modules) == 0
+			}
+			flattenGroups := o.Flatten.FlattenModules()
+			if len(flattenGroups) != len(modules) {
+				return false
+			}
+			for i, group := range flattenGroups {
+				if !reflect.DeepEqual(group.BuildModule(), modules[i]) {
+					return false
+				}
+			}
+			return true
 		},
 	}
 }
