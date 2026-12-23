@@ -9,6 +9,10 @@ on:
       tag_name:
         description: The release tag to distribute
         required: true
+      revision:
+        description: Debian package revision; bump to re-upload a version already in the PPA
+        required: false
+        default: "1"
 
 env:
   MAINTAINER_NAME: "cncf-buildpacks"
@@ -25,6 +29,21 @@ jobs:
       steps:
           - name: Checkout code
             uses: actions/checkout@v4
+            with:
+              ref: ${{ github.event.inputs.tag_name || github.ref }}
+
+          - name: Checkout delivery tooling
+            uses: actions/checkout@v4
+            with:
+              ref: ${{ github.ref }}
+              path: .delivery-tooling
+              sparse-checkout: .github/workflows/delivery
+
+          - name: Use the delivery tooling from ${{ github.ref_name }}
+            run: |
+                rm -rf .github/workflows/delivery
+                mv .delivery-tooling/.github/workflows/delivery .github/workflows/delivery
+                rm -rf .delivery-tooling
 
           - name: Metadata
             id: metadata
@@ -44,6 +63,19 @@ jobs:
                 }
                 return tag.replace(/^v/, '');
 
+          - name: Determine Go version
+            id: go
+            run: |
+                full="$(awk '$1 == "go" && $2 ~ /^[0-9]+\.[0-9]+/ { print $2; exit }' go.mod)"
+                if [ -z "$full" ]; then
+                  echo "ERROR: unable to read the go directive from go.mod" >&2
+                  exit 1
+                fi
+                minor="$(echo "$full" | cut -d. -f1,2)"
+                echo "full=$full" >> $GITHUB_OUTPUT
+                echo "minor=$minor" >> $GITHUB_OUTPUT
+                echo "Building with golang-$minor (>= $full)"
+
           - name: Fill debian/*
             uses: cschleiden/replace-tokens@v1
             with:
@@ -51,10 +83,11 @@ jobs:
               tokenPrefix: '{{'
               tokenSuffix: '}}'
             env:
-              ARCH: "any"
+              ARCH: "amd64 arm64"
               DATE_TIME: ${{ steps.metadata.outputs.date }}
               DESCRIPTION: "CLI for building apps using Cloud Native Buildpacks"
-              GO_DEP_ENTRY: golang (>=1.24)
+              DEB_REVISION: ${{ github.event.inputs.revision || '1' }}
+              GO_DEP_ENTRY: golang, golang-${{ steps.go.outputs.minor }}-go (>= ${{ steps.go.outputs.full }})
               GO_DEP_LIB_PATH: /usr/lib/go
               GO_DEP_PACKAGE_NAME: golang
               HOMEPAGE: "https://buildpacks.io"
