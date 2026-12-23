@@ -1246,6 +1246,9 @@ func (c *Client) processBuildpacks(ctx context.Context, builderBPs []dist.Module
 
 	order = dist.Order{{Group: []dist.ModuleRef{}}}
 	for _, bp := range declaredBPs {
+		if replacement, deprecated := buildpack.DeprecatedFromBuilderReplacement(bp); deprecated {
+			c.logger.Warnf("The buildpack locator %s is deprecated; use %s instead.", style.Symbol(bp), style.Symbol(replacement))
+		}
 		locatorType, err := buildpack.GetLocatorType(bp, relativeBaseDir, builderBPs)
 		if err != nil {
 			return nil, 0, nil, err
