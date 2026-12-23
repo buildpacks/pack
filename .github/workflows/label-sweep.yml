@@ -1,0 +1,93 @@
+name: "Label sweep"
+# Adds the type/ labels from .github/labeler.yml to pull requests, based on the files they
+# change. It runs on a schedule because GitHub blocks pull_request_target by default on public
+# repositories as of 2026-12-02, and a pull_request run from a fork can't write labels.
+#
+# NOTE: This workflow has a writable token, and shouldn't be used to checkout or run any PR code.
+#
+# The sweep only considers pull requests updated inside a lookback window. Run it by hand with
+# a larger since_days to backfill.
+on:
+  schedule:
+    - cron: '10,40 * * * *'
+  workflow_dispatch:
+    inputs:
+      since_days:
+        description: "Only consider pull requests updated within this many days"
+        required: false
+        default: "2"
+      dry_run:
+        description: "List the pull requests that would be checked without labelling them"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: label-sweep
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Find recently updated pull requests
+        id: find
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const sinceDays = Number(context.payload.inputs?.since_days ?? 2);
+            const dryRun = context.payload.inputs?.dry_run === 'true';
+            if (!Number.isFinite(sinceDays) || sinceDays <= 0) {
+              core.setFailed(`since_days must be a positive number, got ${sinceDays}`);
+              return;
+            }
+            const cutoff = new Date(Date.now() - sinceDays * 86400000);
+            core.info(`Considering pull requests updated since ${cutoff.toISOString()} (${sinceDays}d).`);
+
+            // Closed pull requests are included because one can be merged before a sweep sees
+            // it, and the release notes are built from these labels.
+            const recent = await github.paginate(github.rest.pulls.list, {
+              ...context.repo, state: 'all', sort: 'updated', direction: 'desc', per_page: 100,
+            }, (response, done) => {
+              const inWindow = response.data.filter(pr => new Date(pr.updated_at) >= cutoff);
+              if (inWindow.length < response.data.length) done();
+              return inWindow;
+            });
+
+            const selected = [], skipped = [];
+            for (const pr of recent) {
+              // A late comment on an old pull request shouldn't get it labelled.
+              if (pr.closed_at && new Date(pr.closed_at) < cutoff) {
+                skipped.push(`#${pr.number} was closed before the window`);
+                continue;
+              }
+
+              // Once anyone else has added or removed a type/ label, that choice stands.
+              // Otherwise every sweep would put back a label a maintainer had removed.
+              const events = await github.paginate(github.rest.issues.listEvents, {
+                ...context.repo, issue_number: pr.number, per_page: 100,
+              });
+              const manual = events.find(e =>
+                ['labeled', 'unlabeled'].includes(e.event) &&
+                e.label?.name.startsWith('type/') &&
+                e.actor?.login !== 'github-actions[bot]');
+              if (manual) {
+                skipped.push(`#${pr.number} had ${manual.label.name} ${manual.event} by ${manual.actor?.login ?? 'a deleted user'}`);
+                continue;
+              }
+              selected.push(pr.number);
+            }
+
+            core.info(`Skipped ${skipped.length}: ${skipped.join('; ') || 'none'}`);
+            core.info(`Selected ${selected.length}: ${selected.map(n => `#${n}`).join(', ') || 'none'}`);
+            if (!dryRun) core.setOutput('numbers', selected.join('\n'));
+
+      - name: Label by changed files
+        if: steps.find.outputs.numbers != ''
+        uses: actions/labeler@v7
+        with:
+          pr-number: ${{ steps.find.outputs.numbers }}

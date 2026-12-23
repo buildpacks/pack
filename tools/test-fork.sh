@@ -36,7 +36,7 @@ disable=(
   delivery-homebrew.yml
   delivery-release-dispatch.yml
   delivery-ubuntu.yml
-  privileged-pr-process.yml
+  label-sweep.yml
 )
 for d in "${disable[@]}"; do
   if [ -e "$wfdir/$d" ]; then
