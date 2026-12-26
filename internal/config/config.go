@@ -129,7 +129,7 @@ func SetRunImageMirrors(cfg Config, image string, mirrors []string) Config {
 }
 
 func GetRegistries(cfg Config) []Registry {
-	return append(cfg.Registries, DefaultRegistry())
+	return append(cfg.Registries[:len(cfg.Registries):len(cfg.Registries)], DefaultRegistry())
 }
 
 func GetRegistry(cfg Config, registryName string) (Registry, error) {

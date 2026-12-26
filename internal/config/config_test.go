@@ -183,6 +183,18 @@ func testConfig(t *testing.T, when spec.G, it spec.S) {
 		})
 	})
 
+	when("#GetRegistries", func() {
+		it("does not write into the backing array of cfg.Registries", func() {
+			backing := make([]config.Registry, 1, 2)
+			backing[0] = config.Registry{Name: "first"}
+			cfg := config.Config{Registries: backing}
+
+			registries := config.GetRegistries(cfg)
+
+			h.AssertEq(t, len(registries), 2)
+			h.AssertEq(t, backing[:2][1], config.Registry{})
+		})
+	})
 	when("#GetRegistry", func() {
 		it("should return a default registry", func() {
 			cfg := config.Config{}
