@@ -1337,10 +1337,12 @@ func explodeModules(kind, tmpDir string, additionalModules []buildpack.BuildModu
 			modTmpDir := filepath.Join(tmpDir, fmt.Sprintf("%s-%s", kind, strconv.Itoa(i)))
 			if err := os.MkdirAll(modTmpDir, os.ModePerm); err != nil {
 				modInfoChans[i] <- handleError(module, err, fmt.Sprintf("creating %s temp dir %s", kind, modTmpDir))
+				return
 			}
 			moduleTars, err := buildpack.ToNLayerTar(modTmpDir, module)
 			if err != nil {
 				modInfoChans[i] <- handleError(module, err, fmt.Sprintf("creating %s tar file at path %s", module.Descriptor().Info().FullName(), modTmpDir))
+				return
 			}
 			modInfoChans[i] <- modInfo{moduleTars: moduleTars}
 		}(i, module)
