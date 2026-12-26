@@ -5,49 +5,75 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/sclevine/spec"
+	"github.com/sclevine/spec/report"
 
 	"github.com/buildpacks/pack/pkg/buildpack"
 	"github.com/buildpacks/pack/pkg/dist"
 	"github.com/buildpacks/pack/pkg/logging"
+	h "github.com/buildpacks/pack/testhelpers"
 )
 
-type failingModule struct{ desc dist.BuildpackDescriptor }
+type openFailingModule struct{ desc dist.BuildpackDescriptor }
 
-func (m *failingModule) Open() (io.ReadCloser, error) { return nil, os.ErrInvalid }
-func (m *failingModule) Descriptor() buildpack.Descriptor {
+func (m *openFailingModule) Open() (io.ReadCloser, error) { return nil, os.ErrInvalid }
+func (m *openFailingModule) Descriptor() buildpack.Descriptor {
 	return &m.desc
 }
 
-func TestExplodeModulesDoesNotLeakGoroutinesOnError(t *testing.T) {
-	dir := t.TempDir()
-	// A regular file used as tmpDir makes os.MkdirAll fail for every module.
-	tmpDir := filepath.Join(dir, "file")
-	if err := os.WriteFile(tmpDir, []byte("x"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+// explodeWorkersRunning reports whether any explodeModules worker goroutine is still alive.
+func explodeWorkersRunning() bool {
+	buf := make([]byte, 1<<20)
+	buf = buf[:runtime.Stack(buf, true)]
+	return strings.Contains(string(buf), "builder.explodeModules.func")
+}
 
-	modules := make([]buildpack.BuildModule, 5)
-	for i := range modules {
-		modules[i] = &failingModule{desc: dist.BuildpackDescriptor{
-			WithInfo: dist.ModuleInfo{ID: "bp", Version: "1"},
-		}}
-	}
+func TestExplodeModules(t *testing.T) {
+	spec.Run(t, "explodeModules", testExplodeModules, spec.Parallel(), spec.Report(report.Terminal{}))
+}
 
-	before := runtime.NumGoroutine()
-	_, errs := explodeModules("buildpack", tmpDir, modules, logging.NewSimpleLogger(io.Discard))
-	if len(errs) != len(modules) {
-		t.Fatalf("expected %d errors, got %d", len(modules), len(errs))
-	}
+func testExplodeModules(t *testing.T, when spec.G, it spec.S) {
+	var modules []buildpack.BuildModule
 
-	var after int
-	for range 50 {
-		after = runtime.NumGoroutine()
-		if after <= before {
-			return
+	it.Before(func() {
+		modules = make([]buildpack.BuildModule, 5)
+		for i := range modules {
+			modules[i] = &openFailingModule{desc: dist.BuildpackDescriptor{
+				WithInfo: dist.ModuleInfo{ID: "bp", Version: "1"},
+			}}
 		}
-		time.Sleep(20 * time.Millisecond)
+	})
+
+	assertWorkersExit := func() {
+		t.Helper()
+		deadline := time.Now().Add(5 * time.Second)
+		for explodeWorkersRunning() {
+			if time.Now().After(deadline) {
+				t.Fatal("explodeModules worker goroutines are still running (leaked)")
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
 	}
-	t.Fatalf("goroutine leak: before=%d after=%d", before, after)
+
+	when("a module fails to explode", func() {
+		it("returns one error per module and does not leak workers when the temp dir cannot be created", func() {
+			// A regular file used as tmpDir makes os.MkdirAll fail for every module.
+			tmpDir := filepath.Join(t.TempDir(), "file")
+			h.AssertNil(t, os.WriteFile(tmpDir, []byte("x"), 0o600))
+
+			_, errs := explodeModules("buildpack", tmpDir, modules, logging.NewSimpleLogger(io.Discard))
+			h.AssertEq(t, len(errs), len(modules))
+			assertWorkersExit()
+		})
+
+		it("returns one error per module and does not leak workers when the tar cannot be created", func() {
+			_, errs := explodeModules("buildpack", t.TempDir(), modules, logging.NewSimpleLogger(io.Discard))
+			h.AssertEq(t, len(errs), len(modules))
+			assertWorkersExit()
+		})
+	})
 }
