@@ -531,7 +531,7 @@ func (l *LifecycleExecution) Restore(ctx context.Context, buildCache Cache, kani
 	case cache.Image:
 		flags = append(flags, "-cache-image", buildCache.Name())
 		registryImages = append(registryImages, buildCache.Name())
-	case cache.Volume:
+	case cache.Volume, cache.Bind:
 		flags = append(flags, "-cache-dir", l.mountPaths.cacheDir())
 		cacheBindOp = WithBinds(fmt.Sprintf("%s:%s", buildCache.Name(), l.mountPaths.cacheDir()))
 	}
@@ -634,7 +634,7 @@ func (l *LifecycleExecution) Analyze(ctx context.Context, buildCache, launchCach
 		switch buildCache.Type() {
 		case cache.Image:
 			flags = append(flags, "-cache-image", buildCache.Name())
-		case cache.Volume:
+		case cache.Volume, cache.Bind:
 			if platformAPILessThan07 {
 				args = append([]string{"-cache-dir", l.mountPaths.cacheDir()}, args...)
 				cacheBindOp = WithBinds(fmt.Sprintf("%s:%s", buildCache.Name(), l.mountPaths.cacheDir()))
@@ -883,7 +883,7 @@ func (l *LifecycleExecution) Export(ctx context.Context, buildCache, launchCache
 	switch buildCache.Type() {
 	case cache.Image:
 		flags = append(flags, "-cache-image", buildCache.Name())
-	case cache.Volume:
+	case cache.Volume, cache.Bind:
 		cacheBindOp = WithBinds(fmt.Sprintf("%s:%s", buildCache.Name(), l.mountPaths.cacheDir()))
 	}
 
