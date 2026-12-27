@@ -583,6 +583,38 @@ func testLifecycleExecution(t *testing.T, when spec.G, it spec.S) {
 				})
 			})
 
+			when("using bind cache without creator", func() {
+				providedUseCreator = false
+				platformAPI = api.MustParse("0.13")
+				lifecycleOps = append(lifecycleOps, func(options *build.LifecycleOptions) {
+					options.Cache.Build.Format = cache.CacheBind
+					options.Cache.Build.Source = "/some/bind/cache"
+				})
+
+				it("configures restorer and exporter with the bind cache", func() {
+					err := lifecycle.Run(context.Background(), func(execution *build.LifecycleExecution) build.PhaseFactory {
+						return fakePhaseFactory
+					})
+					h.AssertNil(t, err)
+
+					var foundRestorer, foundExporter bool
+					for _, entry := range fakePhaseFactory.NewCalledWithProvider {
+						switch entry.Name() {
+						case "restorer":
+							foundRestorer = true
+							h.AssertSliceContains(t, entry.HostConfig().Binds, "/some/bind/cache:/cache")
+							h.AssertIncludeAllExpectedPatterns(t, entry.ContainerConfig().Cmd, []string{"-cache-dir", "/cache"})
+						case "exporter":
+							foundExporter = true
+							h.AssertSliceContains(t, entry.HostConfig().Binds, "/some/bind/cache:/cache")
+							h.AssertIncludeAllExpectedPatterns(t, entry.ContainerConfig().Cmd, []string{"-cache-dir", "/cache"})
+						}
+					}
+					h.AssertEq(t, foundRestorer, true)
+					h.AssertEq(t, foundExporter, true)
+				})
+			})
+
 			when("extensions", func() {
 				providedUseCreator = false
 				providedOrderExt = dist.Order{dist.OrderEntry{Group: []dist.ModuleRef{ /* don't care */ }}}
@@ -1474,6 +1506,29 @@ func testLifecycleExecution(t *testing.T, when spec.G, it spec.S) {
 					})
 				})
 			})
+
+			when("using a bind cache", func() {
+				fakeBuildCache = newFakeBindCache()
+
+				it("configures the phase with a build bind cache", func() {
+					h.AssertSliceContains(t, configProvider.HostConfig().Binds, "/some/bind/cache:/cache")
+					h.AssertIncludeAllExpectedPatterns(t,
+						configProvider.ContainerConfig().Cmd,
+						[]string{"-cache-dir", "/cache"},
+					)
+					h.AssertSliceNotContains(t, configProvider.ContainerConfig().Cmd, "-cache-image")
+				})
+
+				when("clear-cache", func() {
+					providedClearCache = true
+
+					it("cache is omitted from Analyze", func() {
+						h.AssertSliceNotContains(t, configProvider.HostConfig().Binds, "/some/bind/cache:/cache")
+						h.AssertSliceNotContains(t, configProvider.ContainerConfig().Cmd, "-cache-dir")
+						h.AssertSliceContains(t, configProvider.ContainerConfig().Cmd, "-skip-layers")
+					})
+				})
+			})
 		})
 
 		when("platform >= 0.7", func() {
@@ -1481,6 +1536,15 @@ func testLifecycleExecution(t *testing.T, when spec.G, it spec.S) {
 
 			it("doesn't set cache dir", func() {
 				h.AssertSliceNotContains(t, configProvider.HostConfig().Binds, ":/cache")
+			})
+
+			when("using a bind cache", func() {
+				fakeBuildCache = newFakeBindCache()
+
+				it("doesn't set cache dir", func() {
+					h.AssertSliceNotContains(t, configProvider.HostConfig().Binds, "/some/bind/cache:/cache")
+					h.AssertSliceNotContains(t, configProvider.ContainerConfig().Cmd, "-cache-dir")
+				})
 			})
 
 			it("passes additional tags", func() {
@@ -1897,6 +1961,19 @@ func testLifecycleExecution(t *testing.T, when spec.G, it spec.S) {
 
 			it("configures the phase with registry access", func() {
 				h.AssertSliceContains(t, configProvider.ContainerConfig().Env, "CNB_REGISTRY_AUTH={}")
+			})
+		})
+
+		when("using bind cache", func() {
+			fakeBuildCache = newFakeBindCache()
+
+			it("configures the phase with a bind cache", func() {
+				h.AssertSliceContains(t, configProvider.HostConfig().Binds, "/some/bind/cache:/cache")
+				h.AssertIncludeAllExpectedPatterns(t,
+					configProvider.ContainerConfig().Cmd,
+					[]string{"-cache-dir", "/cache"},
+				)
+				h.AssertSliceNotContains(t, configProvider.ContainerConfig().Cmd, "-cache-image")
 			})
 		})
 
@@ -2342,6 +2419,19 @@ func testLifecycleExecution(t *testing.T, when spec.G, it spec.S) {
 			})
 		})
 
+		when("using bind cache", func() {
+			fakeBuildCache = newFakeBindCache()
+
+			it("configures phase with bind cache", func() {
+				h.AssertSliceContains(t, configProvider.HostConfig().Binds, "/some/bind/cache:/cache")
+				h.AssertIncludeAllExpectedPatterns(t,
+					configProvider.ContainerConfig().Cmd,
+					[]string{"-cache-dir", "/cache"},
+				)
+				h.AssertSliceNotContains(t, configProvider.ContainerConfig().Cmd, "-cache-image")
+			})
+		})
+
 		when("publish", func() {
 			providedPublish = true
 
@@ -2408,6 +2498,19 @@ func testLifecycleExecution(t *testing.T, when spec.G, it spec.S) {
 						configProvider.ContainerConfig().Cmd,
 						[]string{"-cache-image", "some-cache-image"},
 					)
+				})
+			})
+
+			when("using bind cache and publishing", func() {
+				fakeBuildCache = newFakeBindCache()
+
+				it("configures phase with bind cache", func() {
+					h.AssertSliceContains(t, configProvider.HostConfig().Binds, "/some/bind/cache:/cache")
+					h.AssertIncludeAllExpectedPatterns(t,
+						configProvider.ContainerConfig().Cmd,
+						[]string{"-cache-dir", "/cache"},
+					)
+					h.AssertSliceNotContains(t, configProvider.ContainerConfig().Cmd, "-cache-image")
 				})
 			})
 
@@ -2678,6 +2781,13 @@ func newFakeImageCache() *fakes.FakeCache {
 	c := fakes.NewFakeCache()
 	c.ReturnForType = cache.Image
 	c.ReturnForName = "some-cache-image"
+	return c
+}
+
+func newFakeBindCache() *fakes.FakeCache {
+	c := fakes.NewFakeCache()
+	c.ReturnForType = cache.Bind
+	c.ReturnForName = "/some/bind/cache"
 	return c
 }
 
