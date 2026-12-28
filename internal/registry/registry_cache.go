@@ -228,7 +228,8 @@ func (r *Cache) validateCache() error {
 	}
 
 	for _, remote := range remotes {
-		if remote.Config().Name == "origin" && remotes[0].Config().URLs[0] != r.url.String() {
+		cfg := remote.Config()
+		if cfg.Name == "origin" && len(cfg.URLs) > 0 && cfg.URLs[0] == r.url.String() {
 			return nil
 		}
 	}
@@ -304,7 +305,7 @@ func (r *Cache) writeEntry(b Buildpack) (string, error) {
 
 			if len(availableBuildpacks) != 0 {
 				if availableBuildpacks[len(availableBuildpacks)-1].Version == b.Version {
-					return "", errors.Wrapf(err, "same version exists, upgrade the version to add")
+					return "", errors.New("same version exists, upgrade the version to add")
 				}
 			}
 		}
