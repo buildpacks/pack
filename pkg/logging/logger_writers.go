@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"regexp"
+	"slices"
 	"sync"
 	"time"
 
@@ -28,7 +29,11 @@ const (
 	InvalidFileDescriptor = ^(uintptr(0))
 )
 
-var colorCodeMatcher = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+var (
+	colorCodeMatcher = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+	// controlSequenceMatcher matches a leading ANSI control sequence, such as a color, cursor movement or line erase
+	controlSequenceMatcher = regexp.MustCompile(`^\x1b\[[0-?]*[ -/]*[@-~]`)
+)
 
 var _ Logger = (*LogWithWriters)(nil)
 
@@ -157,6 +162,7 @@ type logWriter struct {
 	clock       func() time.Time
 	wantTime    bool
 	wantNoColor bool
+	midLine     bool // text was already written to the current line
 }
 
 func newLogWriter(writer io.Writer, clock func() time.Time, wantTime bool) *logWriter {
@@ -169,7 +175,7 @@ func newLogWriter(writer io.Writer, clock func() time.Time, wantTime bool) *logW
 	}
 }
 
-// Write writes a message prepended by the time to the set io.Writer
+// Write writes a message to the set io.Writer, prepending the time to each line that has text
 func (lw *logWriter) Write(buf []byte) (n int, err error) {
 	lw.Lock()
 	defer lw.Unlock()
@@ -179,13 +185,42 @@ func (lw *logWriter) Write(buf []byte) (n int, err error) {
 		buf = stripColor(buf)
 	}
 
-	prefix := ""
 	if lw.wantTime {
-		prefix = fmt.Sprintf("%s ", lw.clock().Format(timeFmt))
+		buf = lw.addTimestamps(buf)
 	}
 
-	_, err = fmt.Fprintf(lw.out, "%s%s", prefix, buf)
+	_, err = lw.out.Write(buf)
 	return length, err
+}
+
+// addTimestamps inserts the time before the first text of each line. A line may span several calls, and a carriage
+// return starts it over. Control sequences must not be split between calls.
+func (lw *logWriter) addTimestamps(buf []byte) []byte {
+	timestamp := []byte(lw.clock().Format(timeFmt) + " ")
+	out := make([]byte, 0, len(buf)+len(timestamp))
+	insertAt := 0 // before any color codes that directly precede the text
+
+	for len(buf) > 0 {
+		size := 1
+		switch c := buf[0]; {
+		case c == '\n' || c == '\r':
+			lw.midLine = false
+		case c == '\x1b':
+			size = max(size, len(controlSequenceMatcher.Find(buf)))
+		case !lw.midLine && (c >= ' ' || c == '\t'):
+			out = slices.Insert(out, insertAt, timestamp...)
+			lw.midLine = true
+		}
+
+		isColor := size > 1 && buf[size-1] == 'm'
+		out = append(out, buf[:size]...)
+		buf = buf[size:]
+		if !isColor {
+			insertAt = len(out)
+		}
+	}
+
+	return out
 }
 
 // Writer returns the base Writer for the logWriter
