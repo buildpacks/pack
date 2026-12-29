@@ -20,9 +20,8 @@ import (
 	"time"
 
 	"github.com/Masterminds/semver"
-	"github.com/google/go-github/v89/github"
+	"github.com/google/go-github/v94/github"
 	"github.com/pkg/errors"
-	"golang.org/x/oauth2"
 
 	"github.com/buildpacks/pack/pkg/blob"
 	"github.com/buildpacks/pack/pkg/logging"
@@ -67,11 +66,7 @@ func NewGithubAssetFetcher(t *testing.T, githubToken string) (*GithubAssetFetche
 	var opts []github.ClientOptionsFunc
 	if githubToken != "" {
 		t.Log("using provided github token")
-		tokenSource := oauth2.StaticTokenSource(&oauth2.Token{
-			AccessToken: githubToken,
-		})
-		httpClient := oauth2.NewClient(ctx, tokenSource)
-		opts = append(opts, github.WithHTTPClient(httpClient))
+		opts = append(opts, github.WithAuthToken(githubToken))
 	}
 
 	githubClient, err := github.NewClient(opts...)
