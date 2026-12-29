@@ -174,6 +174,13 @@ func Build(logger logging.Logger, cfg config.Config, packClient PackClient) *cob
 			if err != nil {
 				return errors.Wrapf(err, "parsing creation time %s", flags.DateTime)
 			}
+
+			unlock, err := lockImageBuild(inputImageName)
+			if err != nil {
+				return err
+			}
+			defer unlock()
+
 			if err := packClient.Build(cmd.Context(), client.BuildOptions{
 				AppPath:           flags.AppPath,
 				Builder:           builder,
