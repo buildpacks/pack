@@ -957,13 +957,18 @@ func validateLifecycleCompat(descriptor buildpack.Descriptor, lifecycleDescripto
 	}
 
 	if !compatible {
+		hint := ""
+		if descriptor.Kind() == buildpack.KindBuildpack {
+			hint = "; see the api field in buildpack.toml: https://buildpacks.io/docs/reference/config/buildpack-config/"
+		}
 		return fmt.Errorf(
-			"%s %s (Buildpack API %s) is incompatible with lifecycle %s (Buildpack API(s) %s)",
+			"%s %s (Buildpack API %s) is incompatible with lifecycle %s (Buildpack API(s) %s)%s",
 			descriptor.Kind(),
 			style.Symbol(descriptor.Info().FullName()),
 			descriptor.API().String(),
 			style.Symbol(lifecycleDescriptor.Info.Version.String()),
 			strings.Join(lifecycleDescriptor.APIs.Buildpack.Supported.AsStrings(), ", "),
+			hint,
 		)
 	}
 

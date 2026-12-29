@@ -659,6 +659,8 @@ func testBuilder(t *testing.T, when spec.G, it spec.S) {
 						h.AssertError(t,
 							err,
 							"buildpack 'buildpack-1-id@buildpack-1-version-1' (Buildpack API 0.1) is incompatible with lifecycle '0.0.0' (Buildpack API(s) 0.2, 0.3, 0.4, 0.9)")
+						h.AssertError(t, err, "api field in buildpack.toml")
+						h.AssertEq(t, strings.Count(err.Error(), "https://buildpacks.io/docs/reference/config/buildpack-config/"), 1)
 					})
 				})
 
