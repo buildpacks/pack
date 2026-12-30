@@ -71,9 +71,24 @@ func NewDashboard(app app, appName string, bldr buildr, runImageName string, bui
 
 func (d *Dashboard) Handle(txt string) {
 	d.app.QueueUpdateDraw(func() {
-		d.logs = d.logs + txt + "\n"
-		d.logsView.SetText(tview.TranslateANSI(d.logs))
+		d.appendLog(txt)
 	})
+}
+
+// Fail appends the failure to the logs and makes sure that it is visible.
+// This is a single update, since the UI may be closed as soon as the failure is drawn.
+func (d *Dashboard) Fail(txt string) {
+	d.app.QueueUpdateDraw(func() {
+		d.appendLog(txt)
+		d.logsView.ScrollToEnd()
+		d.setScreen()
+	})
+}
+
+// appendLog must only be called on the UI goroutine
+func (d *Dashboard) appendLog(txt string) {
+	d.logs = d.logs + txt + "\n"
+	d.logsView.SetText(tview.TranslateANSI(d.logs))
 }
 
 func (d *Dashboard) Stop() {

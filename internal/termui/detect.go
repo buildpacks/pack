@@ -42,6 +42,22 @@ func (d *Detect) Handle(txt string) {
 	}
 }
 
+// Fail replaces the progress indicator with the failure
+func (d *Detect) Fail(txt string) {
+	failureView := tview.NewTextView()
+	failureView.SetDynamicColors(true).
+		SetText(tview.TranslateANSI(txt)).
+		SetBorderPadding(1, 1, 3, 1).
+		SetBackgroundColor(backgroundColor)
+
+	d.app.QueueUpdateDraw(func() {
+		d.app.SetRoot(failureView, true)
+	})
+
+	// stop only once the progress indicator is hidden, since stopping marks it as "Detected!"
+	d.Stop()
+}
+
 func (d *Detect) Stop() {
 	d.doneChan <- true
 }

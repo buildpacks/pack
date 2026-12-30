@@ -9,9 +9,13 @@ import (
 	"os"
 	"regexp"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/iotest"
 	"time"
 
+	"github.com/gdamore/tcell/v2"
 	dcontainer "github.com/moby/moby/api/types/container"
 	"github.com/rivo/tview"
 	"github.com/sclevine/spec"
@@ -25,6 +29,136 @@ import (
 
 func TestScreen(t *testing.T) {
 	spec.Run(t, "Termui", testTermui, spec.Report(report.Terminal{}))
+}
+
+// See: https://github.com/buildpacks/pack/issues/1262
+func TestDetectShowsLifecycleError(t *testing.T) {
+	// "[red]" must be shown literally rather than interpreted as a style tag
+	testShowsLifecycleError(t, "streaming logs from docker daemon: network error [red]")
+}
+
+func TestDashboardShowsLifecycleError(t *testing.T) {
+	logs := []string{"===> BUILDING"}
+	for i := 0; i < 50; i++ { // more than fits on the screen
+		logs = append(logs, fmt.Sprintf("some-build-log-%d", i))
+	}
+
+	// short enough to fit on a single line of the logs pane
+	testShowsLifecycleError(t, "network error [red]", logs...)
+}
+
+func TestClosingUIBeforeBuildFinishes(t *testing.T) {
+	var (
+		fakeApp  = fakes.NewApp()
+		closed   = make(chan struct{})
+		finished = make(chan struct{})
+		s        = &Termui{
+			app:           fakeApp,
+			buildpackChan: make(chan dist.ModuleInfo, 10),
+			textChan:      make(chan string, 10),
+			doneChan:      make(chan struct{}),
+		}
+	)
+
+	fakeApp.StopRunning()
+	err := s.Run(func() error {
+		defer close(finished)
+		<-closed
+		for i := 0; i < 50; i++ { // more than fits in the channel
+			s.Info("some-late-log")
+		}
+		return errors.New("some-late-error")
+	})
+	h.AssertNil(t, err)
+
+	close(closed)
+	select {
+	case <-finished:
+	case <-time.After(5 * time.Second):
+		t.Fatal("expected the build not to block after the UI was closed")
+	}
+}
+
+func testShowsLifecycleError(t *testing.T, message string, logs ...string) {
+	t.Helper()
+
+	var (
+		expectedErr = errors.New(message)
+		screen      = tcell.NewSimulationScreen("UTF-8")
+		started     = make(chan struct{})
+		startOnce   sync.Once
+		shown       = make(chan struct{})
+		shownOnce   sync.Once
+		lastFrame   atomic.Value
+	)
+
+	// The after-draw func runs on the UI goroutine, so reading the screen here is synchronized.
+	app := tview.NewApplication().SetScreen(screen).SetAfterDrawFunc(func(tcell.Screen) {
+		screen.Show()
+		cells, width, _ := screen.GetContents()
+
+		var frame strings.Builder
+		for i, cell := range cells {
+			if i%width == 0 || len(cell.Runes) == 0 {
+				frame.WriteRune(' ')
+			}
+			frame.WriteString(string(cell.Runes))
+		}
+
+		// collapse whitespace so that the assertion doesn't depend on layout or wrapping
+		text := strings.Join(strings.Fields(frame.String()), " ")
+		lastFrame.Store(text)
+		if strings.Contains(text, message) {
+			shownOnce.Do(func() { close(shown) })
+		}
+		startOnce.Do(func() { close(started) })
+	})
+
+	s := &Termui{
+		appName: "some/app-name",
+		bldr: fakes.NewBuilder("some/basename", nil,
+			builder.LifecycleDescriptor{Info: builder.LifecycleInfo{Version: builder.VersionMustParse("0.0.1")}},
+			builder.StackMetadata{},
+		),
+		runImageName:  "some/run-image-name",
+		app:           app,
+		buildpackChan: make(chan dist.ModuleInfo, 10),
+		textChan:      make(chan string, 10),
+		doneChan:      make(chan struct{}),
+		nodes:         map[string]*tview.TreeNode{},
+	}
+
+	runErr := make(chan error, 1)
+	go func() {
+		runErr <- s.Run(func() error {
+			<-started // the Detect page is on screen
+
+			for _, log := range logs {
+				s.Info(log)
+			}
+
+			errChan := make(chan error, 1)
+			errChan <- expectedErr
+			return s.Handler()(nil, errChan, bytes.NewReader(nil))
+		})
+	}()
+	defer app.Stop()
+
+	select {
+	case <-shown:
+	case <-time.After(5 * time.Second):
+		t.Fatalf("expected lifecycle error %q on screen, last frame: %q", message, lastFrame.Load())
+	}
+
+	app.Stop()
+	select {
+	case err := <-runErr:
+		if !errors.Is(err, expectedErr) {
+			t.Fatalf("expected Run to return %q, got: %v", expectedErr, err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("expected Run to return after the UI was stopped")
+	}
 }
 
 func testTermui(t *testing.T, when spec.G, it spec.S) {
@@ -64,6 +198,7 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 				app:           fakeApp,
 				buildpackChan: make(chan dist.ModuleInfo, 10),
 				textChan:      make(chan string, 10),
+				doneChan:      make(chan struct{}),
 				nodes:         map[string]*tview.TreeNode{},
 			}
 		)
@@ -74,7 +209,7 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 			w.Close()
 			fakeApp.StopRunning()
 		}()
-		go s.Run(func() { <-fakeBuild })
+		go s.Run(func() error { <-fakeBuild; return nil })
 		go s.Handler()(fakeBodyChan, nil, r)
 
 		h.Eventually(t, func() bool {
@@ -181,6 +316,7 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 				app:           fakeApp,
 				buildpackChan: make(chan dist.ModuleInfo, 10),
 				textChan:      make(chan string, 10),
+				doneChan:      make(chan struct{}),
 			}
 		)
 
@@ -190,7 +326,7 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 			w.Close()
 			fakeApp.StopRunning()
 		}()
-		go s.Run(func() { <-fakeBuild })
+		go s.Run(func() error { <-fakeBuild; return nil })
 		go s.Handler()(fakeBodyChan, nil, r)
 
 		h.Eventually(t, func() bool {
@@ -235,8 +371,22 @@ func testTermui(t *testing.T, when spec.G, it spec.S) {
 		}, eventuallyInterval, eventuallyDuration)
 	})
 
-	// TODO: change to show errors on-screen
-	// See: https://github.com/buildpacks/pack/issues/1262
+	it("returns errors from reading the logs", func() {
+		s := Termui{app: fakes.NewApp()}
+
+		err := s.Handler()(nil, nil, iotest.ErrReader(errors.New("some-error")))
+		assert.ErrorContains(err, "some-error")
+	})
+
+	it("returns an error for a non-zero status code", func() {
+		bodyChan := make(chan dcontainer.WaitResponse, 1)
+		bodyChan <- dcontainer.WaitResponse{StatusCode: 1}
+		s := Termui{app: fakes.NewApp()}
+
+		err := s.Handler()(bodyChan, nil, bytes.NewReader(nil))
+		assert.ErrorContains(err, "failed with status code: 1")
+	})
+
 	it("returns errors from error channel", func() {
 		var (
 			errChan = make(chan error, 1)
