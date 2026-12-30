@@ -12,7 +12,7 @@ type FakeTermui struct {
 	ReadLayersFunc func(reader io.ReadCloser)
 }
 
-func (f *FakeTermui) Run(funk func()) error {
+func (f *FakeTermui) Run(funk func() error) error {
 	return nil
 }
 

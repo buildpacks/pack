@@ -3,6 +3,7 @@ package termui
 import (
 	"archive/tar"
 	"bufio"
+	"fmt"
 	"io"
 	"path"
 	"path/filepath"
@@ -17,6 +18,8 @@ import (
 	"github.com/buildpacks/pack/internal/container"
 	"github.com/buildpacks/pack/pkg/dist"
 )
+
+const buildFailed = "[red::b]\n\nBUILD FAILED"
 
 var (
 	backgroundColor = tcell.NewRGBColor(5, 30, 40)
@@ -38,6 +41,7 @@ type buildr interface {
 
 type page interface {
 	Handle(txt string)
+	Fail(txt string)
 	Stop()
 	SetNodes(nodes map[string]*tview.TreeNode)
 }
@@ -51,6 +55,7 @@ type Termui struct {
 	runImageName  string
 	exitCode      int64
 	textChan      chan string
+	doneChan      chan struct{} // closed when the UI is closed
 	buildpackChan chan dist.ModuleInfo
 	nodes         map[string]*tview.TreeNode
 }
@@ -63,33 +68,66 @@ func NewTermui(appName string, bldr *builder.Builder, runImageName string) *Term
 		app:           tview.NewApplication(),
 		buildpackChan: make(chan dist.ModuleInfo, 50),
 		textChan:      make(chan string, 50),
+		doneChan:      make(chan struct{}),
 		nodes:         map[string]*tview.TreeNode{},
 	}
 }
 
 // Run starts the terminal UI process in the foreground
-// and the passed in function in the background
-func (s *Termui) Run(funk func()) error {
+// and the passed in function in the background.
+// If the function failed before the UI was closed, its error is returned.
+func (s *Termui) Run(funk func() error) error {
+	s.currentPage = NewDetect(s.app, s.buildpackChan, s.bldr)
+
+	buildErr := make(chan error, 1)
 	go func() {
-		funk()
-		s.showBuildStatus()
+		err := funk()
+		buildErr <- err
+		s.showBuildStatus(err)
 	}()
 	go s.handle()
 	defer s.stop()
 
-	s.currentPage = NewDetect(s.app, s.buildpackChan, s.bldr)
-	return s.app.Run()
+	if err := s.app.Run(); err != nil {
+		return err
+	}
+
+	select {
+	case err := <-buildErr:
+		return err
+	default:
+		// the UI was closed before the build finished
+		return nil
+	}
 }
 
 func (s *Termui) stop() {
-	close(s.textChan)
+	close(s.doneChan)
+}
+
+// send passes text to the UI, dropping it if the UI was closed
+func (s *Termui) send(txt string) {
+	select {
+	case s.textChan <- txt:
+	case <-s.doneChan:
+	}
 }
 
 func (s *Termui) handle() {
 	var detectLogs []string
 
-	for txt := range s.textChan {
+	for {
+		var txt string
+		select {
+		case txt = <-s.textChan:
+		case <-s.doneChan:
+			return
+		}
+
 		switch {
+		// Log lines never contain line breaks, so they can't be mistaken for this status.
+		case strings.HasPrefix(txt, buildFailed):
+			s.currentPage.Fail(txt)
 		// We need a line that signals when detect phase is completed.
 		// Since the phase order is: analyze -> detect -> restore -> build -> ...
 		// "===> RESTORING" would be the best option. But since restore is optional,
@@ -109,35 +147,30 @@ func (s *Termui) handle() {
 func (s *Termui) Handler() container.Handler {
 	return func(bodyChan <-chan dcontainer.WaitResponse, errChan <-chan error, reader io.Reader) error {
 		var (
-			copyErr = make(chan error)
 			r, w    = io.Pipe()
 			scanner = bufio.NewScanner(r)
 		)
+		defer r.Close() // unblocks the copy goroutine on early return
 
 		go func() {
-			defer w.Close()
-
+			// a copy error is surfaced by the scanner, a nil error is a regular EOF
 			_, err := stdcopy.StdCopy(w, io.Discard, reader)
-			if err != nil {
-				copyErr <- err
-			}
+			w.CloseWithError(err)
 		}()
 
 		for {
 			select {
-			//TODO: errors should show up on screen
-			//      instead of halting loop
-			//See: https://github.com/buildpacks/pack/issues/1262
-			case err := <-copyErr:
-				return err
 			case err := <-errChan:
 				return err
 			case body := <-bodyChan:
 				s.exitCode = body.StatusCode
+				if body.StatusCode != 0 {
+					return fmt.Errorf("failed with status code: %d", body.StatusCode)
+				}
 				return nil
 			default:
 				if scanner.Scan() {
-					s.textChan <- scanner.Text()
+					s.send(scanner.Text())
 					continue
 				}
 
@@ -189,13 +222,15 @@ func (s *Termui) ReadLayers(reader io.ReadCloser) error {
 	}
 }
 
-func (s *Termui) showBuildStatus() {
-	if s.exitCode == 0 {
-		s.textChan <- "[green::b]\n\nBUILD SUCCEEDED"
-		return
+func (s *Termui) showBuildStatus(err error) {
+	switch {
+	case err != nil:
+		s.send(buildFailed + "[-:-:-]\n\n" + tview.Escape(err.Error()) + "\n\nPress Ctrl+C to exit")
+	case s.exitCode != 0:
+		s.send(buildFailed)
+	default:
+		s.send("[green::b]\n\nBUILD SUCCEEDED")
 	}
-
-	s.textChan <- "[red::b]\n\nBUILD FAILED"
 }
 
 func collect(buildpackChan chan dist.ModuleInfo) []dist.ModuleInfo {

@@ -64,7 +64,7 @@ type Cache interface {
 type Termui interface {
 	logging.Logger
 
-	Run(funk func()) error
+	Run(funk func() error) error
 	Handler() container.Handler
 	ReadLayers(reader io.ReadCloser) error
 }
@@ -131,8 +131,8 @@ func (l *LifecycleExecutor) Execute(ctx context.Context, opts LifecycleOptions) 
 		return lifecycleExec.Run(ctx, NewDefaultPhaseFactory)
 	}
 
-	return opts.Termui.Run(func() {
+	return opts.Termui.Run(func() error {
 		defer lifecycleExec.Cleanup()
-		lifecycleExec.Run(ctx, NewDefaultPhaseFactory)
+		return lifecycleExec.Run(ctx, NewDefaultPhaseFactory)
 	})
 }
