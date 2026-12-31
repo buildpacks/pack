@@ -275,6 +275,17 @@ uri = "noop-buildpack.tgz"
 			h.AssertError(t, builder.ValidateConfig(config), "build.image is required")
 		})
 
+		it("accepts a stack-only config with no run images", func() {
+			config := builder.Config{
+				Stack: builder.StackConfig{
+					ID:         testID,
+					BuildImage: testBuildImage,
+					RunImage:   testRunImage,
+				},
+			}
+			h.AssertNil(t, builder.ValidateConfig(config))
+		})
+
 		it("returns error if no stack, run, or build image", func() {
 			config := builder.Config{}
 			h.AssertError(t, builder.ValidateConfig(config), "build.image is required")
