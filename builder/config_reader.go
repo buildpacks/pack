@@ -136,7 +136,7 @@ func ValidateConfig(c Config) error {
 		}
 	}
 
-	if c.Stack.RunImage != "" && c.Run.Images[0].Image != c.Stack.RunImage {
+	if c.Stack.RunImage != "" && len(c.Run.Images) > 0 && c.Run.Images[0].Image != c.Stack.RunImage {
 		return errors.New("run.images and stack.run-image do not match")
 	}
 
