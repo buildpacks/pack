@@ -5,7 +5,6 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -81,11 +80,13 @@ func testRegistryCache(t *testing.T, when spec.G, it spec.S) {
 		})
 
 		it("creates a RegistryCache", func() {
-			registryCache, err := NewRegistryCache(logger, tmpDir, registryFixture)
+			home := filepath.Join(tmpDir, "hyphenated-home")
+			h.AssertNil(t, os.Mkdir(home, 0750))
+
+			registryCache, err := NewRegistryCache(logger, home, registryFixture)
 			h.AssertNil(t, err)
-			expectedRoot := filepath.Join(tmpDir, "registry")
-			actualRoot := strings.Split(registryCache.Root, "-")[0]
-			h.AssertEq(t, actualRoot, expectedRoot)
+			h.AssertEq(t, filepath.Dir(registryCache.Root), home)
+			h.AssertMatch(t, filepath.Base(registryCache.Root), `^registry-[0-9a-f]+$`)
 		})
 	})
 
