@@ -845,6 +845,24 @@ builder = "my-builder"
 					h.AssertError(t, err, "gid flag must be in the range of 0-2147483647")
 				})
 			})
+
+			when("--gid is larger than the maximum value", func() {
+				it("error must be thrown", func() {
+					command.SetArgs([]string{"--builder", "my-builder", "image", "--gid", "2147483648"})
+					err := command.Execute()
+					h.AssertError(t, err, "gid flag must be in the range of 0-2147483647")
+				})
+			})
+		})
+
+		when("uid flag is provided", func() {
+			when("--uid is larger than the maximum value", func() {
+				it("error must be thrown", func() {
+					command.SetArgs([]string{"--builder", "my-builder", "image", "--uid", "2147483648"})
+					err := command.Execute()
+					h.AssertError(t, err, "uid flag must be in the range of 0-2147483647")
+				})
+			})
 		})
 
 		when("gid flag is not provided", func() {

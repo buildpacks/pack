@@ -330,11 +330,11 @@ func validateBuildFlags(flags *BuildFlags, cfg config.Config, inputImageRef clie
 		return errors.New("cache-image flag requires the publish flag")
 	}
 
-	if flags.GID < 0 {
+	if flags.GID < 0 || flags.GID > 2147483647 {
 		return errors.New("gid flag must be in the range of 0-2147483647")
 	}
 
-	if flags.UID < 0 {
+	if flags.UID < 0 || flags.UID > 2147483647 {
 		return errors.New("uid flag must be in the range of 0-2147483647")
 	}
 
