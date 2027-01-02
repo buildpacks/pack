@@ -47,13 +47,13 @@ jobs:
         run: |
           url="https://github.com/buildpacks/pack/releases/download/v${{ env.PACK_VERSION }}/pack-v${{ env.PACK_VERSION }}-windows.zip"
           filename=pack.zip
-          tools_path=${{ env.CHOCO_PATH }}/tools/
+          tools_path=${{ env.CHOCO_PATH }}/tools
           zip_path="$tools_path/$filename"
 
           curl -sSL "$url" -o "$zip_path"
 
-          apt-get update && apt-get install unzip
-          unzip -o "$zip_path" -d $tools_path
+          powershell -NoProfile -NonInteractive -Command \
+            "Expand-Archive -Path '$zip_path' -DestinationPath '$tools_path' -Force"
           rm "$zip_path"
           ls $tools_path
       - name: Fill nuspec
