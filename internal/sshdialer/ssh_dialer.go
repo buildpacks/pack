@@ -164,6 +164,9 @@ func networkAndAddressFromRemoteDockerHost(sshClient *ssh.Client) (network strin
 			break
 		}
 	}
+	if err := scanner.Err(); err != nil {
+		return "", "", err
+	}
 
 	remoteDockerHostURL, err := urlPkg.Parse(remoteDockerHost)
 	if err != nil {
